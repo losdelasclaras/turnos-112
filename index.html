@@ -104,6 +104,30 @@ main{padding-block:16px 48px}
 .disp .r{display:flex;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:15px}
 .disp .r b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.crew{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.crew .ct{font-weight:700;margin-bottom:8px;font-size:15px}
+.crew details{border:1px solid var(--line);border-radius:10px;margin:6px 0;background:var(--bg)}
+.crew summary{cursor:pointer;padding:10px 12px;display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600}
+.crew summary b{margin-left:auto}.crew .tg{font-size:13px;color:var(--mute);font-weight:500}
+.mini-sw{width:26px;height:26px;border-radius:7px;display:inline-grid;place-items:center;font:700 14px/1 "Barlow Condensed",sans-serif;flex:none}
+.ppl{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px}.ppl span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:14px}
+.crewline{margin-top:2px}
+.day .sb{display:inline-block;font:700 12px/1 Barlow,sans-serif;opacity:1}
+.fl{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600;margin-bottom:6px}
+.seg{display:grid;gap:6px;margin:6px 0 12px}.seg label{display:flex;gap:10px;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:15px}
+.seg input{width:20px;height:20px}
+.sw-r{align-items:center}.sw-r small{color:var(--mute)}.sw-r.done{opacity:.6}
+.sw-a{display:flex;align-items:center;gap:6px;flex:none}.sw-a em{font-style:normal;font-size:13px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--line)}
+.sw-a em.deben{background:light-dark(#dff5d6,#1b3a12)}.sw-a em.debo{background:light-dark(#fde2df,#3d1714)}
+.sw-a button{min-height:36px;padding:0 10px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.dias{display:grid;gap:6px}
+.dr{display:grid;grid-template-columns:minmax(0,1.4fr) 92px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.dl{display:flex;align-items:center;gap:8px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.dh{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}.dh input{width:56px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--bg);font-size:16px;text-align:center}
+.du{font-size:14px;color:var(--mute)}.du small{display:block;font-size:12px}
+.dq{font-weight:700;text-align:right;white-space:nowrap}.dq.neg{color:light-dark(#b42318,#ff8a80)}.dq.zero{color:var(--mute)}.dq.pos{color:light-dark(#1d7a0c,#6fd651)}
+.btnlink{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;text-decoration:none;background:var(--ink);color:var(--bg)}
+@media(max-width:600px){.dr{grid-template-columns:minmax(0,1fr) 88px;}.du{grid-column:1}.dq{grid-column:2}}
 .year{margin-top:30px}
 .year h3{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .months{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -177,20 +201,22 @@ main{padding-block:16px 48px}
     <p>Sube tu <b>cartelera anual</b> (el PDF personal de SAP con todo el año) o la <b>hoja del mes</b> del cuadrante. Tus mañanas, tardes, noches, vacaciones y demás quedan en tu calendario.</p>
     <label class="btn">Elegir PDF<input type="file" id="file2" accept="application/pdf,.pdf" multiple></label>
   </section>
-  <section class="next" id="next" hidden></section>
+  <section class="next" id="nxt" hidden></section>
   <section class="pal" id="pal">
     <div class="pal-top"><span>Paleta de turnos</span><span class="acts"><button id="undo" hidden>Deshacer</button><button id="colors">Colores y tipos</button></span></div>
     <div class="pens" id="pens"></div>
     <p class="hint" id="hint"></p>
   </section>
   <section id="cal">
-    <div class="bar"><h2 id="mTitle" class="cap"></h2><div class="nav"><button id="prev" aria-label="Mes anterior">‹</button><button id="next" aria-label="Mes siguiente">›</button></div></div>
+    <div class="bar"><h2 id="mTitle" class="cap"></h2><div class="nav"><button id="shareM" aria-label="Compartir el mes" title="Compartir el mes" style="width:auto;padding:0 12px;font-size:15px">Compartir</button><button id="prev" aria-label="Mes anterior">‹</button><button id="next" aria-label="Mes siguiente">›</button></div></div>
     <div class="grid" id="dows"></div>
     <div class="grid" id="days" style="margin-top:6px"></div>
     <div class="tot" id="tot"></div>
     <p class="src" id="src"></p>
   </section>
   <section class="sum" id="sum"></section>
+  <section class="sum" id="misdias"></section>
+  <section class="sum" id="swaps"></section>
   <section class="year">
     <h3><span id="yTitle"></span><span class="nav"><button id="yprev" aria-label="Año anterior">‹</button><button id="ynext" aria-label="Año siguiente">›</button></span></h3>
     <div class="months" id="months"></div>
@@ -408,7 +434,7 @@ function render(){
   $('meBtn').hidden=!has;
   $('pens').innerHTML=st.types.map(t=>'<button class="pen'+(brush===t.c?' on':'')+'" data-brush="'+esc(t.c)+'" aria-pressed="'+(brush===t.c)+'"><span class="sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(t.c)+'</span><span class="nm">'+esc(t.l)+'</span></button>').join('')+'<button class="pen clear'+(brush===''?' on':'')+'" data-brush="" aria-pressed="'+(brush==='')+'"><span class="sw">✕</span><span class="nm">Libre</span></button>';
   const bt=brush===null?null:(brush===''?{l:'Libre'}:T(brush));
-  $('hint').innerHTML=bt?'Pintando <b>'+esc(bt.l)+'</b>: toca los días para ponerlo. <button data-act="stopbrush" style="min-height:30px;padding:0 6px;font-size:14px;text-decoration:underline">Terminar</button>':'Elige un turno de la paleta y toca días para cambiarlos, o toca un día para ver opciones.';
+  $('hint').innerHTML=bt?'Pintando <b>'+esc(bt.l)+'</b>'+brushInfo()+'. <button data-act="stopbrush" style="min-height:30px;padding:0 6px;font-size:14px;text-decoration:underline">Terminar</button>':'Elige un turno de la paleta y toca días para cambiarlos, o toca un día para ver opciones.';
   document.body.classList.toggle('painting',brush!==null);
   $('undo').hidden=!undoStack.length;
   $('mTitle').textContent=MES[curM]+' '+curY;
@@ -420,8 +446,8 @@ function render(){
   for(let d=1;d<=nd;d++){
     const c=mo.days[d]||'';if(c)cnt[c]=(cnt[c]||0)+1;const t=T(c);
     const today=d===now.getDate()&&curM===now.getMonth()&&curY===now.getFullYear();
-    const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);
-    h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'"><span class="n">'+d+(fe?' <span class="fb">F</span>':'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
+    const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);const sw=swapsOf().some(s=>s.date===k+'-'+String(d).padStart(2,'0'));
+    h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'"><span class="n">'+d+(fe?' <span class="fb">F</span>':'')+(sw?' <span class="sb" title="Cambio apuntado">⇄</span>':'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
   }
   $('days').innerHTML=h;
   const list=st.types.filter(t=>cnt[t.c]).map(t=>[t.l,cnt[t.c],hex(t.col)]);
@@ -446,7 +472,7 @@ function render(){
     mh+='<button class="mini'+(m===curM?' sel':'')+'" data-m="'+m+'"><div class="mt"><b class="cap">'+MES[m]+'</b><span>'+(mm.has?t+' turnos':'—')+'</span></div><div class="mg">'+g+'</div></button>';
   }
   $('months').innerHTML=mh;
-  renderNext();renderSum();
+  renderNext();renderSum();renderDays();renderSwaps();
 }
 
 
@@ -460,7 +486,7 @@ const isFest=(y,m,d)=>!!(st.fest[key(y,m)]||{})[d];
 const atTime=(dt,hhmm)=>{const [h,m]=String(hhmm||'').split(':').map(Number);const r=new Date(dt);r.setHours(h||0,m||0,0,0);return r;};
 function shiftSpan(dt,c){const t=T(c);if(!t||!t.ini||!t.fin)return null;const a=atTime(dt,t.ini);let b=atTime(dt,t.fin);if(b<=a)b.setDate(b.getDate()+1);return [a,b];}
 function renderNext(){
-  const el=$('next');const name=viewName();
+  const el=$('nxt');const name=viewName();
   if(!name){el.hidden=true;return;}
   const n=new Date();let found=null;
   for(let i=-1;i<=120&&!found;i++){
@@ -476,9 +502,9 @@ function renderNext(){
   const d0=new Date(n.getFullYear(),n.getMonth(),n.getDate());const diff=Math.round((found.dt-d0)/864e5);
   const when=now_?'Ahora estás de turno':diff===0?'Hoy':diff===1?'Mañana':diff===-1?'Desde ayer':'En '+diff+' días';
   let rest='';
-  if(sp){const ms=(now_?sp[1]:sp[0])-n;const h=Math.floor(ms/36e5),m=Math.round((ms%36e5)/6e4);rest=(now_?'Termina':'Empieza')+' en '+(h?h+' h ':'')+m+' min';}
+  if(sp&&((now_?sp[1]:sp[0])-n)<864e5){const ms=(now_?sp[1]:sp[0])-n;const h=Math.floor(ms/36e5),m=Math.round((ms%36e5)/6e4);rest=(now_?'Termina':'Empieza')+' en '+(h?h+' h ':'')+m+' min';}
   el.hidden=false;
-  el.innerHTML='<span class="sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(found.c)+'</span><div class="tx"><div class="k">'+(isMe()?'Tu próximo turno':'Próximo turno de '+esc(name))+' · '+esc(when)+'</div><div class="v">'+esc(t.l)+(t.ini?' · '+esc(t.ini)+'–'+esc(t.fin):'')+'</div><div class="w">'+esc(DIAS[found.dt.getDay()])+' '+found.dt.getDate()+' de '+MES[found.dt.getMonth()]+(rest?' · '+esc(rest):'')+'</div></div>';
+  el.innerHTML='<span class="sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(found.c)+'</span><div class="tx"><div class="k">'+(isMe()?'Tu próximo turno':'Próximo turno de '+esc(name))+' · '+esc(when)+'</div><div class="v">'+esc(t.l)+(t.ini?' · '+esc(t.ini)+'–'+esc(t.fin):'')+'</div><div class="w">'+esc(DIAS[found.dt.getDay()])+' '+found.dt.getDate()+' de '+MES[found.dt.getMonth()]+(rest?' · '+esc(rest):'')+'</div>'+(()=>{const g=crewOn(found.dt.getFullYear(),found.dt.getMonth(),found.dt.getDate(),name);const l=g&&g[found.c];return l&&l.length?'<div class="w crewline">Contigo: '+l.map(esc).join(', ')+'</div>':'';})()+'</div>';
 }
 function renderSum(){
   const el=$('sum');const name=viewName();const y=curY;const p=norm(name||'');
@@ -532,6 +558,99 @@ function renderSum(){
     if(rows.length)d='<div class="bars"><div class="t">Contadores de SAP</div><div class="disp">'+rows.map(x=>'<div class="r"><span>'+esc(lab(x.c))+' <span style="color:var(--mute)">('+esc(x.c)+')</span></span><b>'+fmtN(x.a)+(x.b!=null?' / '+fmtN(x.b):'')+'</b></div>').join('')+'</div><p class="note">Tal como vienen en la cartelera: «disponible / total». Si alguno no te cuadra, dime qué significa y lo explico mejor.</p></div>';
   }
   el.innerHTML='<h3>Resumen de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Con lo que hay en el calendario'+(info?' y los datos de tu cartelera de SAP':'')+'.</p><div class="kpis">'+k+'</div>'+b+(others?'<div class="tot" style="margin:0 0 16px">'+others+'</div>':'')+d;
+}
+
+
+// ---- Compañeros por día (Hoy / buscar cambio) ----
+function crewOn(y,m,d,exclude){
+  const k=key(y,m),sh=st.sheets[k];if(!sh||sh.people.length<2)return null;
+  const ex=norm(exclude||'');const g={};
+  for(const p of sh.people){if(norm(p.name)===ex||(st.alias[norm(p.name)]&&st.alias[norm(p.name)]===ex))continue;
+    const c=monthOf(p.name,k).days[d]||'';(g[c]??=[]).push(p.name);}
+  return g;
+}
+function crewHtml(y,m,d,myCode){
+  const g=crewOn(y,m,d,viewName());if(!g)return '';
+  const order=[];const w=working(myCode);
+  if(w)order.push('');
+  for(const c of ['M','T','N'])if(c!==myCode||!w)order.push(c);
+  if(w&&g[myCode])order.splice(1,0,myCode);
+  for(const c in g)if(!order.includes(c))order.push(c);
+  if(!w&&!order.includes(''))order.push('');
+  const lab=c=>c===''?'Libres':(T(c)?T(c).l:c);
+  const blocks=order.filter(c=>g[c]&&g[c].length).map(c=>{const t=T(c);const sw=c===''?'<span class="mini-sw" style="background:var(--line)">L</span>':'<span class="mini-sw" style="background:'+hex(t?t.col:'#6b7280')+';color:'+inkOn(t?t.col:'#6b7280')+'">'+esc(c)+'</span>';
+    const tag=w&&c===''?' · pueden cubrirte':(w&&c===myCode?' · contigo':'');
+    return '<details'+((w&&c==='')||(!w&&c==='')?'':'')+(c===''||c===myCode?' open':'')+'><summary>'+sw+' '+esc(lab(c))+' <b>'+g[c].length+'</b><span class="tg">'+tag+'</span></summary><div class="ppl">'+g[c].map(n=>'<span>'+esc(n)+'</span>').join('')+'</div></details>';}).join('');
+  return '<div class="crew"><div class="ct">Ese día en la cartelera'+(w?' · para buscar cambio, mira los libres':'')+'</div>'+blocks+'</div>';
+}
+
+// ---- Registro de cambios de turno ----
+function swapsOf(){return (st.swaps||[]).filter(s=>s.p===norm(viewName()||''));}
+function swapPanel(d){
+  const mo=monthOf(viewName(),key(curY,curM));const c=mo.days[d]||'',o=mo.sh?(mo.orig[d]||''):'';
+  const names=allNames().map(n=>n.name).filter(n=>norm(n)!==norm(viewName()));
+  const g=crewOn(curY,curM,d,viewName());
+  openSheet('<h2>Apuntar cambio · '+d+' de '+MES[curM]+'</h2><p>'+(o!==c?'En la cartelera: <b>'+esc(T(o)?T(o).l:(o||'libre'))+'</b> → ahora: <b>'+esc(T(c)?T(c).l:(c||'libre'))+'</b>':'Apunta con quién y si te lo deben o lo debes.')+'</p>'
+   +'<label class="fl">Compañero<input class="search" id="swWith" list="swNames" placeholder="Nombre" autocomplete="off"></label><datalist id="swNames">'+names.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'
+   +'<div class="seg" role="radiogroup"><label><input type="radio" name="swDir" value="deben" checked> Le cubro yo · <b>me debe</b></label><label><input type="radio" name="swDir" value="debo"> Me cubre · <b>le debo</b></label><label><input type="radio" name="swDir" value="ok"> Cambio cerrado</label></div>'
+   +'<label class="fl">Nota (opcional)<input class="search" id="swNote" maxlength="80" placeholder="p. ej. me devuelve el 14 de enero"></label>'
+   +'<div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="swSave">Guardar</button></div>');
+  swapPanel.d=d;swapPanel.from=o;swapPanel.to=c;
+}
+function renderSwaps(){
+  const el=$('swaps');const list=swapsOf().sort((a,b)=>(a.dir==='ok')-(b.dir==='ok')||a.date.localeCompare(b.date));
+  if(!list.length){el.innerHTML='';return;}
+  const pend=list.filter(s=>s.dir!=='ok');const deben=pend.filter(s=>s.dir==='deben').length,debo=pend.filter(s=>s.dir==='debo').length;
+  const lab=c=>T(c)?T(c).l:(c||'libre');
+  el.innerHTML='<h3>Cambios de turno</h3><p class="lead">'+(pend.length?(deben?deben+' te deben':'')+(deben&&debo?' · ':'')+(debo?debo+' debes tú':''):'Todo devuelto.')+'</p><div class="disp">'+list.map(s=>{const [y,m,d]=s.date.split('-').map(Number);
+    return '<div class="r sw-r'+(s.dir==='ok'?' done':'')+'"><span><b>'+d+' '+MES[m-1].slice(0,3)+' '+y+'</b> · '+esc(s.with||'—')+'<br><small>'+esc(lab(s.from))+' → '+esc(lab(s.to))+(s.note?' · '+esc(s.note):'')+'</small></span><span class="sw-a"><em class="'+s.dir+'">'+(s.dir==='deben'?'Me debe':s.dir==='debo'?'Le debo':'Cerrado')+'</em>'+(s.dir!=='ok'?'<button data-swok="'+s.id+'">Devuelto</button>':'')+'<button data-swdel="'+s.id+'" aria-label="Borrar">✕</button></span></div>';}).join('')+'</div>';
+}
+
+// ---- Mis días (lo que te corresponde) y planificador ----
+function usedOf(name,y,c){let n=0,skip=0;for(let m=0;m<12;m++){const mo=monthOf(name,key(y,m));for(const d in mo.days)if(mo.days[d]===c){n++;if(working(mo.orig[d]||''))skip++;}}return {n,skip};}
+function allowOf(name,y){return ((st.allow||{})[norm(name||'')]||{})[y]||{};}
+function renderDays(){
+  const el=$('misdias');const name=viewName();if(!name){el.innerHTML='';return;}
+  const y=curY;const al=allowOf(name,y);
+  const types=st.types.filter(t=>!working(t.c)&&t.c!=='#');
+  const rows=types.map(t=>{const u=usedOf(name,y,t.c);const have=al[t.c];const left=have!=null&&have!==''?have-u.n:null;
+    return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Tengo<input type="number" min="0" max="400" step="1" inputmode="numeric" data-allow="'+esc(t.c)+'" value="'+(have??'')+'" placeholder="—"></label><span class="du">'+u.n+' usados'+(u.skip?'<small>'+u.skip+' sobre turno</small>':'')+'</span><span class="dq '+(left==null?'':left<0?'neg':left===0?'zero':'pos')+'">'+(left==null?'':left<0?'Te pasas '+(-left):'Quedan '+left)+'</span></div>';}).join('');
+  el.innerHTML='<h3>Mis días de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Pon cuántos días te corresponden de cada tipo y la app cuenta los que llevas. Para planificar vacaciones, elige el tipo en la paleta y pinta los días: verás cuántos te quedan y qué turnos te saltas.</p><div class="dias">'+rows+'</div>';
+}
+function brushInfo(){
+  if(!brush||working(brush))return '';
+  const name=viewName();const al=allowOf(name,curY)[brush];const u=usedOf(name,curY,brush);
+  return ' · llevas <b>'+u.n+'</b>'+(al!=null&&al!==''?' de '+al+' · <b>'+(al-u.n<0?'te pasas '+(u.n-al):'quedan '+(al-u.n))+'</b>':'')+(u.skip?' · '+u.skip+' sobre turno':'');
+}
+
+// ---- Compartir el mes como imagen ----
+async function shareMonth(){
+  const name=viewName()||'';const y=curY,m=curM,k=key(y,m),mo=monthOf(name,k);
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  const F='"Barlow", system-ui, sans-serif',FC='"Barlow Condensed", "Barlow", system-ui, sans-serif';
+  x.fillStyle='#f6f7f4';x.fillRect(0,0,W,H);x.fillStyle='#ffc000';x.fillRect(0,0,W,170);
+  x.fillStyle='#2a1d00';x.font='700 64px '+FC;x.fillText(cap(MES[m])+' '+y,56,92);x.font='600 34px '+F;x.fillText(name,56,142);
+  const days=['L','M','X','J','V','S','D'];const gx=40,gy=230,cw=(W-80)/7,ch=150;
+  x.fillStyle='#5d6b65';x.font='600 30px '+F;x.textAlign='center';days.forEach((d,i)=>x.fillText(d,gx+cw*i+cw/2,gy-18));
+  const off=(new Date(y,m,1).getDay()+6)%7,nd=new Date(y,m+1,0).getDate();const cnt={};
+  for(let d=1;d<=nd;d++){const i=off+d-1,cx=gx+(i%7)*cw,cy=gy+Math.floor(i/7)*ch;const c=mo.days[d]||'';const t=T(c);
+    if(c)cnt[c]=(cnt[c]||0)+1;
+    const bg=c?(t?hex(t.col):'#c9d0cc'):'#ffffff';const ink=c?(t?inkOn(t.col):'#111'):'#14201b';
+    x.fillStyle=bg;x.strokeStyle='#dfe4e0';x.lineWidth=2;x.beginPath();x.roundRect(cx+5,cy+5,cw-10,ch-10,16);x.fill();if(!c)x.stroke();
+    x.fillStyle=ink;x.globalAlpha=.8;x.textAlign='left';x.font='600 28px '+F;x.fillText(String(d),cx+18,cy+42);x.globalAlpha=1;
+    if(isFest(y,m,d)){x.fillStyle='#1e63d6';x.beginPath();x.roundRect(cx+cw-46,cy+16,30,28,6);x.fill();x.fillStyle='#fff';x.font='700 20px '+F;x.textAlign='center';x.fillText('F',cx+cw-31,cy+37);}
+    if(c){x.fillStyle=ink;x.textAlign='right';x.font='700 64px '+FC;x.fillText(c,cx+cw-20,cy+ch-28);}
+  }
+  const rowsN=Math.ceil((off+nd)/7);let ly=gy+rowsN*ch+50;x.textAlign='left';
+  const used=st.types.filter(t=>cnt[t.c]);let lx=56;
+  for(const t of used){const s=t.l+(t.ini?' '+t.ini+'–'+t.fin:'')+' · '+cnt[t.c];x.font='600 28px '+F;const w=x.measureText(s).width+64;
+    if(lx+w>W-40){lx=56;ly+=52;}x.fillStyle=hex(t.col);x.beginPath();x.roundRect(lx,ly-26,34,34,8);x.fill();x.fillStyle='#14201b';x.fillText(s,lx+46,ly);lx+=w+18;}
+  x.fillStyle='#5d6b65';x.font='500 24px '+F;x.fillText('Mis turnos · losdelasclaras.github.io/turnos-112',56,H-40);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  const file=new File([blob],'turnos-'+MES[m]+'-'+y+'.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Turnos de '+MES[m]+' '+y});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  const url=URL.createObjectURL(blob);
+  openSheet('<h2>Tu mes en imagen</h2><p>Mantén pulsada la imagen para guardarla o compartirla.</p><img src="'+url+'" alt="Turnos de '+MES[m]+' '+y+'" style="width:100%;border-radius:12px;border:1px solid var(--line)"><div class="row"><a class="pri btnlink" href="'+url+'" download="'+esc(file.name)+'">Descargar</a><button data-act="close">Cerrar</button></div>');
 }
 
 function toast(msg,undoBtn){$('toast').innerHTML='<span>'+esc(msg)+'</span>'+(undoBtn?'<button data-act="undo">Deshacer</button>':'');$('toast').classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').classList.remove('on'),3800);}
@@ -671,7 +790,7 @@ function pickPerson(mode){
 function editDay(d){
   const mo=monthOf(viewName(),key(curY,curM));const c=mo.days[d]||'';const o=mo.sh?(mo.orig[d]||''):null;
   const lab=x=>{const t=T(x);return t?t.l:(x||'libre');};
-  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p><div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+'<button data-act="festToggle">'+(isFest(curY,curM,d)?'Quitar festivo':'Marcar festivo')+'</button><button data-act="close">Cerrar</button></div>');
+  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p><div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+'<button data-act="swapNew">Apuntar cambio</button><button data-act="festToggle">'+(isFest(curY,curM,d)?'Quitar festivo':'Marcar festivo')+'</button><button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c));
   editDay.d=d;
 }
 
@@ -692,11 +811,18 @@ document.addEventListener('click',e=>{
   if(b.dataset.m!==undefined&&b.classList.contains('mini')){curM=+b.dataset.m;render();window.scrollTo({top:0,behavior:'smooth'});return;}
   if(b.dataset.name!==undefined){const n=b.dataset.name;if(pickMode==='me'){st.me=n;st.view='';}else st.view=norm(n)===norm(st.me)?'':n;undoStack=[];save();closeSheet();render();toast(pickMode==='me'?'Hola, '+n:(isMe()?'Tus turnos':'Viendo a '+n));return;}
   if(b.dataset.set!==undefined){if(setDay(editDay.d,b.dataset.set)){save();render();toast('Día '+editDay.d+' cambiado',true);}closeSheet();return;}
+  if(b.dataset.swok){const s_=(st.swaps||[]).find(x=>x.id===b.dataset.swok);if(s_){s_.dir='ok';save();render();}return;}
+  if(b.dataset.swdel){st.swaps=(st.swaps||[]).filter(x=>x.id!==b.dataset.swdel);save();render();return;}
   if(b.dataset.col){syncDraft();draft[+b.dataset.i].col=b.dataset.col;colorsPanel();return;}
   if(b.dataset.del!==undefined){syncDraft();draft.splice(+b.dataset.del,1);colorsPanel();return;}
   const a=b.dataset.act||b.id;
   if(a==='close'){pending=[];closeSheet();}
   else if(a==='stopbrush'){brush=null;render();}
+  else if(a==='swapNew'){swapPanel(editDay.d);}
+  else if(a==='swSave'){const w=$('swWith').value.trim();const dir=(document.querySelector('input[name=swDir]:checked')||{}).value||'deben';
+    (st.swaps??=[]).push({id:Date.now().toString(36),p:norm(viewName()),date:key(curY,curM)+'-'+String(swapPanel.d).padStart(2,'0'),with:w,dir,from:swapPanel.from,to:swapPanel.to,note:$('swNote').value.trim()});
+    save();closeSheet();render();toast('Cambio apuntado');}
+  else if(a==='shareM'){shareMonth();}
   else if(a==='festToggle'){const k=key(curY,curM),d=editDay.d;const f=st.fest[k]??={};if(f[d])delete f[d];else f[d]=1;if(!Object.keys(f).length)delete st.fest[k];save();closeSheet();render();}
   else if(a==='sapMine'){st.alias[norm(sapQ[0].name)]=norm(st.me);applySap(st.me);}
   else if(a==='sapOther'){applySap(pretty(sapQ[0].name));}
@@ -723,6 +849,7 @@ document.addEventListener('click',e=>{
   else if(a==='delOk'){delete st.sheets[key(curY,curM)];save();closeSheet();render();}
 });
 document.addEventListener('input',e=>{
+  if(e.target.dataset&&e.target.dataset.allow!==undefined){const p=norm(viewName()||'');const al=((st.allow??={})[p]??={})[curY]??={};const v=e.target.value;if(v==='')delete al[e.target.dataset.allow];else al[e.target.dataset.allow]=Math.max(0,parseInt(v,10)||0);clearTimeout(renderDays.t);renderDays.t=setTimeout(()=>{save();const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.allow:null;render();if(f!=null){const el=document.querySelector('[data-allow="'+CSS.escape(f)+'"]');if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n);}catch(_){}}}},500);return;}
   const el=e.target;if(!draft||!el.dataset||el.dataset.i===undefined)return;
   if(el.type==='color'){draft[+el.dataset.i].col=el.value;const sw=el.closest('.ty').querySelector('.ty-h .sw');sw.style.background=el.value;sw.style.color=inkOn(el.value);el.closest('.swatches').querySelectorAll('button').forEach(x=>x.classList.remove('on'));}
   else if(el.dataset.f==='c'){const v=el.value.toUpperCase().replace(/[^A-ZÑ0-9]/g,'').slice(0,3);el.closest('.ty').querySelector('.ty-h .sw').textContent=v||'?';}
