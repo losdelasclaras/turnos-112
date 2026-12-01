@@ -1,5 +1,5 @@
 // Mis turnos: funciona sin cobertura y recibe la hoja en PDF compartida desde otras apps.
-const V="turnos-v6", SHELL=["./","index.html","manifest.webmanifest","vendor/pdf.min.js","vendor/pdf.worker.min.js","icons/icon-192.png","icons/icon-512.png","icons/icon-180.png"];
+const V="turnos-v7", SHELL=["./","index.html","manifest.webmanifest","vendor/pdf.min.js","vendor/pdf.worker.min.js","icons/icon-192.png","icons/icon-512.png","icons/icon-180.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V&&k!=="turnos-share").map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 function b64(buf){const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}

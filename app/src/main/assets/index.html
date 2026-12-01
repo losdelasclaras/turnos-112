@@ -613,6 +613,10 @@ function applySap(target){
     const KH={EA:7,VA:7,BS:7,GR:7};
     st.types.push({c:L.c,l:L.l,col,h:L.h||KH[L.c]||0});
   }
+  // códigos que aparecen en los días pero no en la leyenda (p. ej. # = curso)
+  for(const m of r.months)for(const d in m.days){const c=m.days[d];if(T(c))continue;
+    const col=SW.find(x=>!used.has(x))||SW[st.types.length%SW.length];used.add(col);
+    st.types.push({c,l:c==='#'?'Curso':c,col,h:0});}
   const p=norm(target),at=new Date().toISOString();
   for(const m of r.months){
     const k=key(r.year,m.month);
