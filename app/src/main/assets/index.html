@@ -498,9 +498,9 @@ const pNum=v=>parseFloat(String(v).replace(/\./g,'').replace(',','.'))||0;
 const codeOn=(name,dt)=>monthOf(name,key(dt.getFullYear(),dt.getMonth())).days[dt.getDate()]||'';
 const working=c=>{const t=T(c);return !!(t&&(['M','T','N'].includes(t.c)||t.ini));};
 // Horas que cuenta cada día para la jornada anual:
-// turnos: sus horas · V y LD: no suman, restan de la jornada las horas del turno que sustituyen (si no se sabe, una mañana) · VA y BS: cuentan 7 h (sobre una noche faltan 5,6)
+// Jornada a realizar fija (1519 h). Horas realizadas = lo que trabajas: turnos con sus horas; V y LD cuentan 0 (restan las horas del turno que quitan); VA y BS cuentan 7 h (sobre M/T no restan nada, sobre una noche restan 5,6)
 const hM=()=>{const t=T('M');return t&&t.h?t.h:7;};
-function vacHoursOf(c,orig){if(c!=='V'&&c!=='LD')return 0;const o=T(orig||'');return o&&['M','T','N'].includes(o.c)?(o.h||0):hM();}
+function vacHoursOf(c,orig){if(c!=='V'&&c!=='LD'&&c!=='VA'&&c!=='BS')return 0;const o=T(orig||'');if(!o||!['M','T','N'].includes(o.c))return 0;return (o.h||0)-hoursOf(c,orig);}
 function hoursOf(c,orig){
   if(!c)return 0;
   if(c==='V'||c==='LD')return 0; // se restan de la jornada (ver vacHoursOf)
@@ -556,12 +556,12 @@ function renderSum(){
   if(!any){el.innerHTML='';return;}
   const info=(st.sapInfo[p]||{})[y];
   const jo=k=>info&&info.jo.find(x=>x.k===k);
-  const totH=calcTot;const jorBase=((st.jornada||{})[y])??1519;const jor=jorBase-vacTot;const bal=totH-jor;
+  const totH=calcTot;const jor=1519;const bal=totH-jor;
   const pact=jo('B'),exc=jo('E'),real=jo('A');
   const shifts=(cnt.M||0)+(cnt.T||0)+(cnt.N||0);
   let k='';
-  k+='<div class="kpi"><div class="k">Horas hechas '+y+'</div><div class="v">'+fmtN(totH)+' h</div><div class="s">turnos'+(cnt.VA||cnt.BS?' + antigüedad y adicionales (7 h)':'')+(real?' · SAP: '+fmtN(real.v):'')+'</div></div>';
-  k+='<div class="kpi"><div class="k">Jornada a hacer</div><div class="v">'+fmtN(jor)+' h</div><div class="s"><input class="jor" type="number" step="0.5" min="0" data-jor="'+y+'" value="'+jorBase+'" aria-label="Jornada anual en horas"> h'+(vacTot?' − '+fmtN(vacTot)+' h de vacaciones y LD':' al año')+'</div></div>';
+  k+='<div class="kpi"><div class="k">Horas realizadas '+y+'</div><div class="v">'+fmtN(totH)+' h</div><div class="s">'+(vacTot?'ya restadas '+fmtN(vacTot)+' h de vacaciones y libres que has marcado':'según tu calendario')+(real?' · SAP: '+fmtN(real.v):'')+'</div></div>';
+  k+='<div class="kpi"><div class="k">Jornada a realizar</div><div class="v">'+fmtN(jor)+' h</div><div class="s">al año</div></div>';
   k+='<div class="kpi '+(bal>0?'good':bal<0?'warn':'')+'"><div class="k">'+(bal>=0?'Exceso de jornada':'Horas pendientes')+'</div><div class="v">'+(bal>0?'+':'')+fmtN(Math.abs(bal))+' h</div><div class="s">'+(bal>=0?'por encima de la jornada':'te faltan para la jornada')+(exc?' · SAP: '+(exc.v>0?'+':'')+fmtN(exc.v):'')+'</div></div>';
   k+='<div class="kpi"><div class="k">Turnos</div><div class="v">'+shifts+'</div><div class="s">'+(cnt.M||0)+' mañanas · '+(cnt.T||0)+' tardes · '+nights+' noches</div></div>';
   k+='<div class="kpi"><div class="k">Fines de semana</div><div class="v">'+wk+' días</div><div class="s">sábados y domingos trabajados · '+freeWE+' findes libres enteros</div></div>';
@@ -574,7 +574,7 @@ function renderSum(){
     const segs=order.map(t=>r.hb[t.c]?'<i style="width:'+(r.hb[t.c]/mx*100).toFixed(2)+'%;background:'+hex(t.col)+'"></i>':'').join('');
     return '<div class="br"><span class="l">'+MES[r.m].slice(0,3)+'</span><span class="b">'+segs+'</span><span class="n">'+(r.has?fmtN(tot):'—')+'</span></div>';}).join('')
     +'<div class="legend">'+order.filter(t=>cnt[t.c]).map(t=>'<span><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+(['M','T','N'].includes(t.c)?' ('+fmtN(t.h)+' h)':'')+'</span>').join('')+'</div>'
-    +'<p class="note">Turnos con sus horas (noche '+fmtN((T('N')||{}).h||0)+' h). Vacaciones y libre disposición restan de la jornada las horas del turno que sustituyen; antigüedad y adicionales cuentan 7 h hechas (sobre una noche, te faltan 5,6).</p></div>';
+    +'<p class="note">Turnos con sus horas (noche '+fmtN((T('N')||{}).h||0)+' h). Una vacación o un LD quita las horas de ese turno; antigüedad y adicionales cuentan 7 h (sobre una mañana o tarde no quitan nada, sobre una noche quitan 5,6).</p></div>';
   const others=st.types.filter(t=>!['M','T','N'].includes(t.c)&&cnt[t.c]).map(t=>'<span class="chip"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+' <b>'+cnt[t.c]+'</b></span>').join('');
   let d='';
   if(info&&info.disp.length){
