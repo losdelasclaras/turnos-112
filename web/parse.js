@@ -114,6 +114,25 @@ function parseSap(items){
       if(l)legend.push({c,h,l});
     }
   }
-  return {kind:'sap',name,year,months,legend};
+  // resumen: jornada (A..G) y contadores disponibles
+  const jo=[],disp=[];
+  const contH=rows.find(r=>r.t.some(t=>t.s==='CONT.'));
+  const aRow=rows.find(r=>r.t.some(t=>t.s==='A)'));
+  const xA=aRow?aRow.t.find(t=>t.s==='A)').x:1e9;
+  const xC=contH?contH.t.find(t=>t.s==='CONT.').x-8:1e9;
+  const num=v=>parseFloat(String(v).replace(/\./g,'').replace(',','.').replace('/',''));
+  for(const r of rows){
+    const i=r.t.findIndex(t=>/^[A-G]\)$/.test(t.s));
+    if(i>=0){const rest=r.t.slice(i+1).filter(t=>t.s!==':');const val=rest.length?rest[rest.length-1].s:'';
+      if(/^[\d.]+,\d+$/.test(val))jo.push({k:r.t[i].s[0],l:rest.slice(0,-1).map(t=>t.s).join(' ').replace(/\s*:$/,''),v:num(val)});}
+    if(contH&&r.y>contH.y){
+      const tt=r.t.filter(t=>t.x>=xC&&t.x<xA-4);
+      if(tt.length&&/^[A-Z]{1,4}$/.test(tt[0].s)){
+        const nums=tt.slice(1).map(t=>t.s).filter(v=>/^[\d.]+,\d+\/?$/.test(v)).map(num);
+        if(nums.length)disp.push({c:tt[0].s,a:nums[0],b:nums.length>1?nums[1]:null});
+      }
+    }
+  }
+  return {kind:'sap',name,year,months,legend,jo,disp};
 }
 if(typeof module!=='undefined')module.exports={parseSheet,parseSap};
