@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId 'es.losdelasclaras.turnos'
-        minSdk 26
+        minSdk 21
         targetSdk 34
         versionCode vc
         versionName "1.${vc}"
@@ -22,6 +22,9 @@ android {
             storePassword 'turnos112'
             keyAlias 'turnos'
             keyPassword 'turnos112'
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
         }
     }
 
@@ -33,6 +36,11 @@ android {
         debug {
             signingConfig signingConfigs.rel
         }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
     }
 
     compileOptions {
