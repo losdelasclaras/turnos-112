@@ -523,7 +523,7 @@ const isSunFest=(y,m,d)=>new Date(y,m,d).getDay()===0||isFest(y,m,d);
 function festKind(y,m,d,c){
   if(!c||!working(c))return '';
   if(c==='N'){const nx=new Date(y,m,d+1);if(new Date(y,m,d).getDay()===6||isFest(nx.getFullYear(),nx.getMonth(),nx.getDate()))return 'n';
-    if(st.nfSame&&isSunFest(y,m,d))return 'n';return '';}
+    return '';}
   return isSunFest(y,m,d)?'d':'';
 }
 const atTime=(dt,hhmm)=>{const [h,m]=String(hhmm||'').split(':').map(Number);const r=new Date(dt);r.setHours(h||0,m||0,0,0);return r;};
@@ -584,7 +584,7 @@ function renderSum(){
   k+='<div class="kpi '+(bal>0?'good':bal<0?'warn':'')+'"><div class="k">'+(bal>=0?'Exceso de jornada':'Horas pendientes')+'</div><div class="v">'+(bal>0?'+':'')+fmtN(Math.abs(bal))+' h</div><div class="s">'+(bal>=0?'por encima de la jornada':'te faltan para la jornada')+(exc?' · SAP: '+(exc.v>0?'+':'')+fmtN(exc.v):'')+'</div></div>';
   k+='<div class="kpi"><div class="k">Turnos</div><div class="v">'+shifts+'</div><div class="s">'+(cnt.M||0)+' mañanas · '+(cnt.T||0)+' tardes · '+nights+' noches</div></div>';
   k+='<div class="kpi"><div class="k">Fines de semana</div><div class="v">'+wk+' días</div><div class="s">sábados y domingos trabajados · '+freeWE+' findes libres enteros</div></div>';
-  k+='<div class="kpi"><div class="k">★ Turnos festivos</div><div class="v">'+(fN+fD)+'</div><div class="s">'+fN+' noches festivas · '+fD+' días en domingo o festivo</div><label class="nfs"><input type="checkbox" data-act="nfSame"'+(st.nfSame?' checked':'')+'> Contar también la noche que empieza en domingo o festivo</label></div>';
+  k+='<div class="kpi"><div class="k">★ Turnos festivos</div><div class="v">'+(fN+fD)+'</div><div class="s">'+fN+' noches festivas (sábado o víspera) · '+fD+' días en domingo o festivo</div></div>';
   k+='<div class="kpi"><div class="k">Festivos trabajados</div><div class="v">'+festW+(fests?' de '+fests:'')+'</div><div class="s">'+(fests?'festivos entre semana · '+sunW+' domingos trabajados':'sin festivos marcados (vienen en la cartelera de SAP o márcalos tocando un día)')+'</div></div>';
   k+='<div class="kpi"><div class="k">Racha más larga</div><div class="v">'+best+' días</div><div class="s">trabajando seguidos</div></div>';
   const mx=Math.max(1,...per.map(r=>r.calc));
