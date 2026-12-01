@@ -92,6 +92,7 @@ main{padding-block:16px 48px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .kpi .k{font-size:13px;color:var(--mute);font-weight:600}.kpi .v{font:700 clamp(24px,4vw,30px)/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}.kpi .s{font-size:13px;color:var(--mute)}
+.kpi .s .jor{min-height:34px;font-size:15px;width:4.6em}
 .kpi .jor{width:5.2em;font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--bg);min-height:40px}
 .kpi.good .v{color:light-dark(#1d7a0c,#6fd651)}.kpi.warn .v{color:light-dark(#b42318,#ff8a80)}
 .bars{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:16px}
@@ -497,11 +498,12 @@ const pNum=v=>parseFloat(String(v).replace(/\./g,'').replace(',','.'))||0;
 const codeOn=(name,dt)=>monthOf(name,key(dt.getFullYear(),dt.getMonth())).days[dt.getDate()]||'';
 const working=c=>{const t=T(c);return !!(t&&(['M','T','N'].includes(t.c)||t.ini));};
 // Horas que cuenta cada día para la jornada anual:
-// turnos: sus horas · V y LD: las del turno que sustituyen (si no se sabe, una mañana) · VA y BS: siempre 7 h (una noche resta 5,6)
+// turnos: sus horas · V y LD: no suman, restan de la jornada las horas del turno que sustituyen (si no se sabe, una mañana) · VA y BS: cuentan 7 h (sobre una noche faltan 5,6)
 const hM=()=>{const t=T('M');return t&&t.h?t.h:7;};
+function vacHoursOf(c,orig){if(c!=='V'&&c!=='LD')return 0;const o=T(orig||'');return o&&['M','T','N'].includes(o.c)?(o.h||0):hM();}
 function hoursOf(c,orig){
   if(!c)return 0;
-  if(c==='V'||c==='LD'){const o=T(orig||'');return o&&['M','T','N'].includes(o.c)?(o.h||0):hM();}
+  if(c==='V'||c==='LD')return 0; // se restan de la jornada (ver vacHoursOf)
   if(c==='VA'||c==='BS')return hM();
   const t=T(c);return t&&t.h?t.h:0;
 }
@@ -533,13 +535,13 @@ function renderSum(){
   const el=$('sum');const name=viewName();const y=curY;const p=norm(name||'');
   if(!name){el.innerHTML='';return;}
   const per=[];let any=false;const cnt={};let wk=0,nights=0,streak=0,best=0,freeWE=0,fests=0,festW=0,sunW=0;
-  let sapTot=0,sapAny=false,calcTot=0;
+  let sapTot=0,sapAny=false,calcTot=0,vacTot=0;
   for(let m=0;m<12;m++){
     const k=key(y,m),mo=monthOf(name,k);if(mo.has)any=true;
     const nd=new Date(y,m+1,0).getDate();const hb={};let calc=0;
     for(let d=1;d<=nd;d++){
       const c=mo.days[d]||'';const dt=new Date(y,m,d);const wd=dt.getDay();
-      if(c){cnt[c]=(cnt[c]||0)+1;const hv=hoursOf(c,mo.orig[d]);if(hv){calc+=hv;hb[c]=(hb[c]||0)+hv;}}
+      if(c){cnt[c]=(cnt[c]||0)+1;vacTot+=vacHoursOf(c,mo.orig[d]);const hv=hoursOf(c,mo.orig[d]);if(hv){calc+=hv;hb[c]=(hb[c]||0)+hv;}}
       const w=working(c);
       if(w&&(wd===0||wd===6))wk++;
       if(isFest(y,m,d)){fests++;if(w)festW++;}
@@ -554,12 +556,12 @@ function renderSum(){
   if(!any){el.innerHTML='';return;}
   const info=(st.sapInfo[p]||{})[y];
   const jo=k=>info&&info.jo.find(x=>x.k===k);
-  const totH=calcTot;const jor=((st.jornada||{})[y])??1519;const bal=totH-jor;
+  const totH=calcTot;const jorBase=((st.jornada||{})[y])??1519;const jor=jorBase-vacTot;const bal=totH-jor;
   const pact=jo('B'),exc=jo('E'),real=jo('A');
   const shifts=(cnt.M||0)+(cnt.T||0)+(cnt.N||0);
   let k='';
-  k+='<div class="kpi"><div class="k">Horas computadas '+y+'</div><div class="v">'+fmtN(totH)+' h</div><div class="s">turnos + vacaciones y libres'+(real?' · SAP: '+fmtN(real.v):'')+'</div></div>';
-  k+='<div class="kpi"><div class="k">Jornada anual</div><div class="v"><input class="jor" type="number" step="0.5" min="0" data-jor="'+y+'" value="'+jor+'" aria-label="Jornada anual en horas"> h</div><div class="s">la que te toca hacer</div></div>';
+  k+='<div class="kpi"><div class="k">Horas hechas '+y+'</div><div class="v">'+fmtN(totH)+' h</div><div class="s">turnos'+(cnt.VA||cnt.BS?' + antigüedad y adicionales (7 h)':'')+(real?' · SAP: '+fmtN(real.v):'')+'</div></div>';
+  k+='<div class="kpi"><div class="k">Jornada a hacer</div><div class="v">'+fmtN(jor)+' h</div><div class="s"><input class="jor" type="number" step="0.5" min="0" data-jor="'+y+'" value="'+jorBase+'" aria-label="Jornada anual en horas"> h'+(vacTot?' − '+fmtN(vacTot)+' h de vacaciones y LD':' al año')+'</div></div>';
   k+='<div class="kpi '+(bal>0?'good':bal<0?'warn':'')+'"><div class="k">'+(bal>=0?'Exceso de jornada':'Horas pendientes')+'</div><div class="v">'+(bal>0?'+':'')+fmtN(Math.abs(bal))+' h</div><div class="s">'+(bal>=0?'por encima de la jornada':'te faltan para la jornada')+(exc?' · SAP: '+(exc.v>0?'+':'')+fmtN(exc.v):'')+'</div></div>';
   k+='<div class="kpi"><div class="k">Turnos</div><div class="v">'+shifts+'</div><div class="s">'+(cnt.M||0)+' mañanas · '+(cnt.T||0)+' tardes · '+nights+' noches</div></div>';
   k+='<div class="kpi"><div class="k">Fines de semana</div><div class="v">'+wk+' días</div><div class="s">sábados y domingos trabajados · '+freeWE+' findes libres enteros</div></div>';
@@ -572,7 +574,7 @@ function renderSum(){
     const segs=order.map(t=>r.hb[t.c]?'<i style="width:'+(r.hb[t.c]/mx*100).toFixed(2)+'%;background:'+hex(t.col)+'"></i>':'').join('');
     return '<div class="br"><span class="l">'+MES[r.m].slice(0,3)+'</span><span class="b">'+segs+'</span><span class="n">'+(r.has?fmtN(tot):'—')+'</span></div>';}).join('')
     +'<div class="legend">'+order.filter(t=>cnt[t.c]).map(t=>'<span><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+(['M','T','N'].includes(t.c)?' ('+fmtN(t.h)+' h)':'')+'</span>').join('')+'</div>'
-    +'<p class="note">Turnos con sus horas (noche '+fmtN((T('N')||{}).h||0)+' h). Vacaciones y libre disposición cuentan las horas del turno que sustituyen; antigüedad y adicionales, 7 h.</p></div>';
+    +'<p class="note">Turnos con sus horas (noche '+fmtN((T('N')||{}).h||0)+' h). Vacaciones y libre disposición restan de la jornada las horas del turno que sustituyen; antigüedad y adicionales cuentan 7 h hechas (sobre una noche, te faltan 5,6).</p></div>';
   const others=st.types.filter(t=>!['M','T','N'].includes(t.c)&&cnt[t.c]).map(t=>'<span class="chip"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+' <b>'+cnt[t.c]+'</b></span>').join('');
   let d='';
   if(info&&info.disp.length){
