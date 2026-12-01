@@ -566,7 +566,9 @@ function crewOn(y,m,d,exclude){
   const k=key(y,m),sh=st.sheets[k];if(!sh||sh.people.length<2)return null;
   const ex=norm(exclude||'');const g={};
   for(const p of sh.people){if(norm(p.name)===ex||(st.alias[norm(p.name)]&&st.alias[norm(p.name)]===ex))continue;
-    const c=monthOf(p.name,k).days[d]||'';(g[c]??=[]).push(p.name);}
+    let c=monthOf(p.name,k).days[d]||'';
+    if(!c){const pv=new Date(y,m,d-1);if(monthOf(p.name,key(pv.getFullYear(),pv.getMonth())).days[pv.getDate()]==='N')c='~SAL';}
+    (g[c]??=[]).push(p.name);}
   return g;
 }
 function crewHtml(y,m,d,myCode){
@@ -577,9 +579,10 @@ function crewHtml(y,m,d,myCode){
   if(w&&g[myCode])order.splice(1,0,myCode);
   for(const c in g)if(!order.includes(c))order.push(c);
   if(!w&&!order.includes(''))order.push('');
-  const lab=c=>c===''?'Libres':(T(c)?T(c).l:c);
-  const blocks=order.filter(c=>g[c]&&g[c].length).map(c=>{const t=T(c);const sw=c===''?'<span class="mini-sw" style="background:var(--line)">L</span>':'<span class="mini-sw" style="background:'+hex(t?t.col:'#6b7280')+';color:'+inkOn(t?t.col:'#6b7280')+'">'+esc(c)+'</span>';
-    const tag=w&&c===''?' · pueden cubrirte':(w&&c===myCode?' · contigo':'');
+  if(g['~SAL']){const i=order.indexOf('~SAL');if(i>=0)order.splice(i,1);const j=order.indexOf('');order.splice(j>=0?j+1:order.length,0,'~SAL');}
+  const lab=c=>c===''?'Libres':c==='~SAL'?'Salen de noche':(T(c)?T(c).l:c);
+  const blocks=order.filter(c=>g[c]&&g[c].length).map(c=>{const t=T(c);const sw=c==='~SAL'?'<span class="mini-sw" style="background:var(--line)">S</span>':c===''?'<span class="mini-sw" style="background:var(--line)">L</span>':'<span class="mini-sw" style="background:'+hex(t?t.col:'#6b7280')+';color:'+inkOn(t?t.col:'#6b7280')+'">'+esc(c)+'</span>';
+    const tag=c==='~SAL'?' · noche el día anterior, no disponibles':w&&c===''?' · pueden cubrirte':(w&&c===myCode?' · contigo':'');
     return '<details'+((w&&c==='')||(!w&&c==='')?'':'')+(c===''||c===myCode?' open':'')+'><summary>'+sw+' '+esc(lab(c))+' <b>'+g[c].length+'</b><span class="tg">'+tag+'</span></summary><div class="ppl">'+g[c].map(n=>'<span>'+esc(n)+'</span>').join('')+'</div></details>';}).join('');
   return '<div class="crew"><div class="ct">Ese día en la cartelera'+(w?' · para buscar cambio, mira los libres':'')+'</div>'+blocks+'</div>';
 }
