@@ -60,7 +60,7 @@ function parseSheet(items){
 }
 
 // Cartelera anual personal (SAP "PRENOMINA"): una fila por mes, columnas 01..31, leyenda de códigos y horas
-function parseSap(items){
+function parseSap(items,rects){
   const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
   const norm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim();
   const toks=[];
@@ -97,7 +97,14 @@ function parseSap(items){
       if(code==='D')continue; // D = libre
       days[best.d]=code;
     }
-    months.push({month:mi,days,hours});
+    // festivos: casillas pintadas (azul = domingo o festivo, rojo oscuro = ausencia en domingo o festivo); se quitan los domingos
+    const fest={};
+    if(rects&&year){for(const q of rects){const col=String(q.c||'').replace(/[^\d,]/g,'');if(col!=='102,153,204'&&col!=='238,97,94')continue;
+      const cy=q.y+q.h/2;if(Math.abs(cy-r.y)>6)continue;const cx=q.x+q.w/2;
+      let best=null,bd=1e9;for(const c of cols){const d=Math.abs(c.c-cx);if(d<bd){bd=d;best=c;}}
+      if(!best||bd>step*0.5)continue;
+      if(new Date(year,mi,best.d).getDay()!==0)fest[best.d]=1;}}
+    months.push({month:mi,days,hours,fest});
   }
   // leyenda: código, horas, descripción
   const legend=[];

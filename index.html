@@ -73,6 +73,8 @@ main{padding-block:16px 48px}
 .day .lab{font-size:12px;font-weight:600;align-self:flex-end;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .day.has{border-color:transparent}
 .day.today{box-shadow:0 0 0 3px var(--ink)}
+.day .fb{display:inline-block;font:700 11px/1 Barlow,sans-serif;padding:2px 4px;border-radius:4px;background:#1e63d6;color:#fff;vertical-align:1px;opacity:1}
+.day:not(.has).fest{background:light-dark(#e8f0fd,#16233a)}
 .day.ed::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.7}
 .painting .day:not(.out){cursor:crosshair}
 .tot{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 6px}
@@ -260,7 +262,7 @@ function parseSheet(items){
 }
 
 // Cartelera anual personal (SAP "PRENOMINA"): una fila por mes, columnas 01..31, leyenda de códigos y horas
-function parseSap(items){
+function parseSap(items,rects){
   const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
   const norm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim();
   const toks=[];
@@ -297,7 +299,14 @@ function parseSap(items){
       if(code==='D')continue; // D = libre
       days[best.d]=code;
     }
-    months.push({month:mi,days,hours});
+    // festivos: casillas pintadas (azul = domingo o festivo, rojo oscuro = ausencia en domingo o festivo); se quitan los domingos
+    const fest={};
+    if(rects&&year){for(const q of rects){const col=String(q.c||'').replace(/[^\d,]/g,'');if(col!=='102,153,204'&&col!=='238,97,94')continue;
+      const cy=q.y+q.h/2;if(Math.abs(cy-r.y)>6)continue;const cx=q.x+q.w/2;
+      let best=null,bd=1e9;for(const c of cols){const d=Math.abs(c.c-cx);if(d<bd){bd=d;best=c;}}
+      if(!best||bd>step*0.5)continue;
+      if(new Date(year,mi,best.d).getDay()!==0)fest[best.d]=1;}}
+    months.push({month:mi,days,hours,fest});
   }
   // leyenda: código, horas, descripción
   const legend=[];
@@ -339,7 +348,7 @@ function parseSap(items){
 {
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const SW=['#5cc93a','#14b5e8','#e63228','#ffc000','#ff7a1a','#a259d9','#e84393','#1e63d6','#0f9d8a','#8b5a2b','#6b7280','#1f2937'];
-const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:10,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'AP',l:'Asuntos propios',col:'#ff7a1a'}];
+const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.1,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'AP',l:'Asuntos propios',col:'#ff7a1a'}];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
@@ -365,7 +374,8 @@ function migrate(s){
 try{const s=migrate(JSON.parse(localStorage.getItem(KEY)||'null'));if(s)st=s;}catch(e){}
 if(!Array.isArray(st.types)||!st.types.length)st.types=JSON.parse(JSON.stringify(DEF));
 st.sheets=st.sheets||{};st.edits=st.edits||{};st.alias=st.alias||{};st.hours=st.hours||{};st.sapInfo=st.sapInfo||{};
-for(const d of DEF.slice(0,3)){const t=st.types.find(x=>x.c===d.c);if(t){if(t.h==null)t.h=d.h;if(t.ini==null){t.ini=d.ini;t.fin=d.fin;}}}
+for(const d of DEF.slice(0,3)){const t=st.types.find(x=>x.c===d.c);if(t){if(t.h==null||(t.c==='N'&&t.h===10))t.h=d.h;if(t.ini==null){t.ini=d.ini;t.fin=d.fin;}}}
+st.fest=st.fest||{};
 const now=new Date();
 let curY=now.getFullYear(),curM=now.getMonth();
 let docRef=null,saving=Promise.resolve();
@@ -410,8 +420,8 @@ function render(){
   for(let d=1;d<=nd;d++){
     const c=mo.days[d]||'';if(c)cnt[c]=(cnt[c]||0)+1;const t=T(c);
     const today=d===now.getDate()&&curM===now.getMonth()&&curY===now.getFullYear();
-    const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);
-    h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'"><span class="n">'+d+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
+    const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);
+    h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'"><span class="n">'+d+(fe?' <span class="fb">F</span>':'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
   }
   $('days').innerHTML=h;
   const list=st.types.filter(t=>cnt[t.c]).map(t=>[t.l,cnt[t.c],hex(t.col)]);
@@ -445,7 +455,8 @@ const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'
 const fmtN=n=>(Math.round(n*100)/100).toLocaleString('es-ES',{maximumFractionDigits:2});
 const pNum=v=>parseFloat(String(v).replace(/\./g,'').replace(',','.'))||0;
 const codeOn=(name,dt)=>monthOf(name,key(dt.getFullYear(),dt.getMonth())).days[dt.getDate()]||'';
-const working=c=>{const t=T(c);return !!(t&&t.h>0);};
+const working=c=>{const t=T(c);return !!(t&&(['M','T','N'].includes(t.c)||t.ini));};
+const isFest=(y,m,d)=>!!(st.fest[key(y,m)]||{})[d];
 const atTime=(dt,hhmm)=>{const [h,m]=String(hhmm||'').split(':').map(Number);const r=new Date(dt);r.setHours(h||0,m||0,0,0);return r;};
 function shiftSpan(dt,c){const t=T(c);if(!t||!t.ini||!t.fin)return null;const a=atTime(dt,t.ini);let b=atTime(dt,t.fin);if(b<=a)b.setDate(b.getDate()+1);return [a,b];}
 function renderNext(){
@@ -472,7 +483,7 @@ function renderNext(){
 function renderSum(){
   const el=$('sum');const name=viewName();const y=curY;const p=norm(name||'');
   if(!name){el.innerHTML='';return;}
-  const per=[];let any=false;const cnt={};let wk=0,nights=0,streak=0,best=0,freeWE=0;
+  const per=[];let any=false;const cnt={};let wk=0,nights=0,streak=0,best=0,freeWE=0,fests=0,festW=0,sunW=0;
   let sapTot=0,sapAny=false,calcTot=0;
   for(let m=0;m<12;m++){
     const k=key(y,m),mo=monthOf(name,k);if(mo.has)any=true;
@@ -482,6 +493,8 @@ function renderSum(){
       if(c){cnt[c]=(cnt[c]||0)+1;const t=T(c);if(t&&t.h){calc+=t.h;hb[c]=(hb[c]||0)+t.h;}}
       const w=working(c);
       if(w&&(wd===0||wd===6))wk++;
+      if(isFest(y,m,d)){fests++;if(w)festW++;}
+      if(w&&wd===0)sunW++;
       if(c==='N')nights++;
       streak=w?streak+1:0;if(streak>best)best=streak;
       if(wd===0&&mo.has){const sat=codeOn(name,new Date(y,m,d-1));if(!working(sat)&&!w)freeWE++;}
@@ -501,6 +514,7 @@ function renderSum(){
   if(exc)k+='<div class="kpi '+(exc.v>0?'good':exc.v<0?'warn':'')+'"><div class="k">'+(exc.v>=0?'Exceso de jornada':'Te faltan')+'</div><div class="v">'+(exc.v>0?'+':'')+fmtN(exc.v)+' h</div><div class="s">real menos pactada</div></div>';
   k+='<div class="kpi"><div class="k">Turnos</div><div class="v">'+shifts+'</div><div class="s">'+(cnt.M||0)+' mañanas · '+(cnt.T||0)+' tardes · '+nights+' noches</div></div>';
   k+='<div class="kpi"><div class="k">Fines de semana</div><div class="v">'+wk+' días</div><div class="s">sábados y domingos trabajados · '+freeWE+' findes libres enteros</div></div>';
+  k+='<div class="kpi"><div class="k">Festivos trabajados</div><div class="v">'+festW+(fests?' de '+fests:'')+'</div><div class="s">'+(fests?'festivos entre semana · '+sunW+' domingos trabajados':'sin festivos marcados (vienen en la cartelera de SAP o márcalos tocando un día)')+'</div></div>';
   k+='<div class="kpi"><div class="k">Racha más larga</div><div class="v">'+best+' días</div><div class="s">trabajando seguidos</div></div>';
   const mx=Math.max(1,...per.map(r=>Math.max(r.sap||0,r.calc)));
   const order=st.types.filter(t=>t.h>0);
@@ -552,7 +566,11 @@ async function readPdf(file){
   for(let p=1;p<=doc.numPages;p++){
     const pg=await doc.getPage(p);const vp=pg.getViewport({scale:1});const tc=await pg.getTextContent();
     const items=tc.items.map(i=>({s:i.str,x:i.transform[4],y:vp.height-i.transform[5],w:i.width}));
-    const sap=parseSap(items);if(sap){if(sap.months.length){sap.src='cartelera anual (SAP)';out.push(sap);}continue;}
+    let rects=null;
+    if(tc.items.some(i=>i.str.includes('MES/DIA'))){try{const ol=await pg.getOperatorList();const O=pdfjsLib.OPS;let fill=null;rects=[];
+      for(let i=0;i<ol.fnArray.length;i++){const fn=ol.fnArray[i],a=ol.argsArray[i];if(fn===O.setFillRGBColor)fill=a;
+        if(fn===O.constructPath&&a[0].includes(O.rectangle)&&ol.fnArray[i+1]===O.fill){const r=a[1];rects.push({c:String(fill),x:r[0],y:vp.height-r[1]-r[3],w:r[2],h:r[3]});}}}catch(e){rects=null;}}
+    const sap=parseSap(items,rects);if(sap){if(sap.months.length){sap.src='cartelera anual (SAP)';out.push(sap);}continue;}
     try{const r=parseSheet(items);r.src=file.name;out.push(r);}catch(e){if(doc.numPages===1)throw e;}
   }
   return out;
@@ -590,9 +608,10 @@ function applySap(target){
   for(const L of r.legend){
     if(L.c==='D')continue;
     const t=T(L.c);
-    if(t){if(L.h&&!t.h)t.h=L.h;continue;}
+    if(t){if(L.h&&!t.h&&!['M','T','N'].includes(L.c))t.h=L.h;continue;}
     const col=SW.find(c=>!used.has(c))||SW[st.types.length%SW.length];used.add(col);
-    st.types.push({c:L.c,l:L.l,col,h:L.h||0});
+    const KH={EA:7,VA:7,BS:7,GR:7};
+    st.types.push({c:L.c,l:L.l,col,h:L.h||KH[L.c]||0});
   }
   const p=norm(target),at=new Date().toISOString();
   for(const m of r.months){
@@ -601,6 +620,7 @@ function applySap(target){
     const row=sh.people.find(x=>norm(x.name)===p)||rowOf(sh,target);
     if(row)row.days={...m.days};else sh.people.push({name:target,days:{...m.days}});
     if(m.hours)(st.hours[p]??={})[k]=m.hours;
+    if(m.fest&&Object.keys(m.fest).length)st.fest[k]={...(st.fest[k]||{}),...m.fest};
     const ek=(st.edits[p]||{})[k];
     if(ek){for(const d in ek)if((m.days[d]||'')===ek[d])delete ek[d];if(!Object.keys(ek).length)delete st.edits[p][k];}
   }
@@ -647,7 +667,7 @@ function pickPerson(mode){
 function editDay(d){
   const mo=monthOf(viewName(),key(curY,curM));const c=mo.days[d]||'';const o=mo.sh?(mo.orig[d]||''):null;
   const lab=x=>{const t=T(x);return t?t.l:(x||'libre');};
-  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p><div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+'<button data-act="close">Cerrar</button></div>');
+  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p><div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+'<button data-act="festToggle">'+(isFest(curY,curM,d)?'Quitar festivo':'Marcar festivo')+'</button><button data-act="close">Cerrar</button></div>');
   editDay.d=d;
 }
 
@@ -673,6 +693,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act||b.id;
   if(a==='close'){pending=[];closeSheet();}
   else if(a==='stopbrush'){brush=null;render();}
+  else if(a==='festToggle'){const k=key(curY,curM),d=editDay.d;const f=st.fest[k]??={};if(f[d])delete f[d];else f[d]=1;if(!Object.keys(f).length)delete st.fest[k];save();closeSheet();render();}
   else if(a==='sapMine'){st.alias[norm(sapQ[0].name)]=norm(st.me);applySap(st.me);}
   else if(a==='sapOther'){applySap(pretty(sapQ[0].name));}
   else if(a==='undo'){const u=undoStack.pop();if(u){setEdit(u.name,u.k,u.d,u.prev);st.view=norm(u.name)===norm(st.me)?'':u.name;const[y,m]=u.k.split('-');curY=+y;curM=+m-1;save();render();}$('toast').classList.remove('on');}
