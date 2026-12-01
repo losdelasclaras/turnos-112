@@ -133,6 +133,7 @@ main{padding-block:16px 48px}
 .dh{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}.dh input{width:56px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--bg);font-size:16px;text-align:center}
 .du{font-size:14px;color:var(--mute)}.du small{display:block;font-size:12px}
 .dq{font-weight:700;text-align:right;white-space:nowrap}.dq.neg{color:light-dark(#b42318,#ff8a80)}.dq.zero{color:var(--mute)}.dq.pos{color:light-dark(#1d7a0c,#6fd651)}
+.linkbtn{min-height:36px;padding:0;color:var(--mute);text-decoration:underline;font-weight:500;font-size:14px;background:none}
 .btnlink{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;text-decoration:none;background:var(--ink);color:var(--bg)}
 @media(max-width:600px){.dr{grid-template-columns:minmax(0,1fr) 88px;}.du{grid-column:1}.dq{grid-column:2}}
 .year{margin-top:30px}
@@ -186,9 +187,9 @@ main{padding-block:16px 48px}
 .sched{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.sched label{display:grid;gap:2px;font-size:13px;color:var(--mute);font-weight:600}.sched input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--card);font-size:16px;width:100%}
 .add{width:100%;border:2px dashed var(--line)!important;background:none!important}
 .steps{margin:0 0 14px;padding-left:22px}.steps li{margin:6px 0}
-.toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;transition:.25s;z-index:10;max-width:92vw;display:flex;gap:12px;align-items:center}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:18px;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;transition:.25s;z-index:10;max-width:92vw;display:flex;gap:12px;align-items:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-.toast button{min-height:34px;padding:0 10px;color:var(--amber)}
+.toast button{pointer-events:auto;min-height:34px;padding:0 10px;color:var(--amber)}
 .sel2{display:flex;gap:8px;margin-bottom:12px}.sel2 select{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
 @media(max-width:600px){.hdr-actions .btn{padding:0 10px;font-size:14px}.grid{gap:4px}.day{padding:4px 5px;border-radius:9px}.day .lab{display:none}.day .n{font-size:12px}.pen{padding-right:10px}.pen .nm{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.toast,.day{transition:none}}
@@ -841,7 +842,7 @@ function pickPerson(mode){
 function editDay(d){
   const mo=monthOf(viewName(),key(curY,curM));const c=mo.days[d]||'';const o=mo.sh?(mo.orig[d]||''):null;
   const lab=x=>{const t=T(x);return t?t.l:(x||'libre');};
-  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):'')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p><div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+'<button data-act="swapNew">Apuntar cambio</button><button data-act="festToggle">'+(isFest(curY,curM,d)?'Quitar festivo':'Marcar festivo')+'</button><button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c));
+  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p><div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+'<button data-act="swapNew">Apuntar cambio</button><button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
   editDay.d=d;
 }
 
