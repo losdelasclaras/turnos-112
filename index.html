@@ -31,12 +31,20 @@ button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px
 button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid #14b5e8;outline-offset:2px}
 .wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
 header{background:var(--amber);color:var(--amberi)}
-header .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding-block:14px}
-h1{font:700 clamp(26px,4vw,38px)/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0}
-.who{font-weight:600;font-size:15px;opacity:.85}
+header .wrap{display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:8px;padding-top:max(8px,env(safe-area-inset-top))}
+header .ttl{min-width:0}
+h1{font:700 22px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0}
+.who{font-weight:600;font-size:13px;line-height:1.3;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who button{min-height:28px!important;font-size:13px}
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;background:var(--amberi);color:var(--amber);cursor:pointer}
 .ghost{background:transparent;border:2px solid currentColor;color:var(--amberi)}
-.hdr-actions{display:flex;gap:8px;flex-wrap:wrap}
+.hdr-actions{display:flex;gap:6px;flex:none}
+.hdr-actions .btn{min-height:38px;padding:0 12px;font-size:15px;border-radius:9px}
+.instbar{position:fixed;left:10px;right:10px;bottom:10px;z-index:8;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:520px;margin:0 auto}
+.instbar[hidden]{display:none}
+.instbar span{flex:1;font-weight:600;font-size:15px}
+.instbar .go{background:var(--amber);color:var(--amberi);min-height:40px}
+.instbar .x{color:var(--bg);min-height:40px;width:40px;padding:0;font-size:18px;opacity:.8}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 main{padding-block:16px 48px}
 .pal{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;margin-bottom:6px;border-bottom:1px solid var(--line)}
@@ -127,16 +135,15 @@ main{padding-block:16px 48px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast button{min-height:34px;padding:0 10px;color:var(--amber)}
 .sel2{display:flex;gap:8px;margin-bottom:12px}.sel2 select{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
-@media(max-width:600px){.hdr-actions .btn{min-height:40px;padding:0 12px;font-size:15px}.grid{gap:4px}.day{padding:4px 5px;border-radius:9px}.day .lab{display:none}.day .n{font-size:12px}.pen{padding-right:10px}.pen .nm{font-size:14px}}
+@media(max-width:600px){.hdr-actions .btn{padding:0 10px;font-size:14px}.grid{gap:4px}.day{padding:4px 5px;border-radius:9px}.day .lab{display:none}.day .n{font-size:12px}.pen{padding-right:10px}.pen .nm{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.toast,.day{transition:none}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-  <div><h1>Mis turnos</h1><div class="who" id="who">Sube la hoja mensual del cuadrante para empezar</div></div>
+  <div class="ttl"><h1>Mis turnos</h1><div class="who" id="who">Sube la hoja para empezar</div></div>
   <div class="hdr-actions">
-    <label class="btn" id="upBtn">Subir hoja del mes<input type="file" id="file" accept="application/pdf,.pdf" multiple></label>
-    <button class="btn ghost" id="instBtn" hidden>Instalar</button>
+    <label class="btn" id="upBtn">Subir hoja<input type="file" id="file" accept="application/pdf,.pdf" multiple></label>
     <button class="btn ghost" id="meBtn" hidden>Compañeros</button>
   </div>
 </div></header>
@@ -165,6 +172,7 @@ main{padding-block:16px 48px}
 </main>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span></div>
+<div class="instbar" id="instBar" hidden><span>Instala Mis turnos en el móvil</span><button class="go" id="instGo">Instalar</button><button class="x" id="instX" aria-label="No mostrar más">✕</button></div>
 <script>
 function parseSheet(items){
   // items: [{s,x,y,w}] y grows downward
@@ -285,7 +293,7 @@ function render(){
   const has=Object.keys(st.sheets).length>0||Object.keys(st.edits).length>0;
   $('empty').hidden=has;
   const vn=viewName();
-  $('who').innerHTML=vn?(isMe()?esc(vn):'Viendo a <b>'+esc(vn)+'</b> · <button data-act="backme" style="min-height:30px;padding:0 6px;text-decoration:underline;color:inherit">Volver a mis turnos</button>'):'Sube la hoja mensual del cuadrante para empezar';
+  $('who').innerHTML=vn?(isMe()?esc(vn):'Viendo a <b>'+esc(vn)+'</b> · <button data-act="backme" style="min-height:30px;padding:0 6px;text-decoration:underline;color:inherit">Volver a mis turnos</button>'):'Sube la hoja para empezar';
   $('meBtn').hidden=!has;
   $('pens').innerHTML=st.types.map(t=>'<button class="pen'+(brush===t.c?' on':'')+'" data-brush="'+esc(t.c)+'" aria-pressed="'+(brush===t.c)+'"><span class="sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(t.c)+'</span><span class="nm">'+esc(t.l)+'</span></button>').join('')+'<button class="pen clear'+(brush===''?' on':'')+'" data-brush="" aria-pressed="'+(brush==='')+'"><span class="sw">✕</span><span class="nm">Libre</span></button>';
   const bt=brush===null?null:(brush===''?{l:'Libre'}:T(brush));
@@ -486,13 +494,17 @@ let instEv=null;
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const onPages=/github\.io$/.test(location.hostname)||location.hostname==='localhost';
-if(onPages&&isIOS&&!standalone())$('instBtn').hidden=false;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!standalone())$('instBtn').hidden=false;});
-window.addEventListener('appinstalled',()=>{$('instBtn').hidden=true;instEv=null;toast('App instalada. Ya la tienes en el móvil.');});
-$('instBtn').addEventListener('click',async()=>{
-  if(instEv){instEv.prompt();try{await instEv.userChoice;}catch(e){}instEv=null;$('instBtn').hidden=true;return;}
-  if(isIOS)openSheet('<h2>Instalar en iPhone</h2><ol class="steps"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li></ol><p>Tendrás el icono de Mis turnos como cualquier otra app y funcionará sin conexión.</p><div class="row"><button class="pri" data-act="close">Entendido</button></div>');
-  else openSheet('<h2>Instalar la app</h2><ol class="steps"><li>Abre esta página en <b>Chrome</b>.</li><li>Toca el menú <b>⋮</b> (arriba a la derecha).</li><li>Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</li></ol><div class="row"><button class="pri" data-act="close">Entendido</button></div>');
+// Aviso de instalar: solo en el navegador (nunca dentro de la app instalada) y se puede cerrar para siempre
+const instOff=()=>{try{return localStorage.getItem('turnosInstOff')==='1';}catch(e){return false;}};
+if(standalone()){try{localStorage.setItem('turnosInstOff','1');}catch(e){}}
+const showInst=()=>{$('instBar').hidden=!(onPages&&!standalone()&&!instOff()&&(instEv||isIOS));};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;showInst();});
+window.addEventListener('appinstalled',()=>{instEv=null;try{localStorage.setItem('turnosInstOff','1');}catch(e){}showInst();toast('App instalada. Ábrela desde su icono.');});
+setTimeout(showInst,1500);
+$('instX').addEventListener('click',()=>{try{localStorage.setItem('turnosInstOff','1');}catch(e){}showInst();});
+$('instGo').addEventListener('click',async()=>{
+  if(instEv){instEv.prompt();try{await instEv.userChoice;}catch(e){}instEv=null;showInst();return;}
+  openSheet('<h2>Instalar en iPhone</h2><ol class="steps"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li></ol><p>Tendrás el icono de Mis turnos como cualquier otra app y funcionará sin conexión.</p><div class="row"><button class="pri" data-act="close">Entendido</button></div>');
 });
 if(onPages&&'serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
