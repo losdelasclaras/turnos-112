@@ -92,6 +92,7 @@ main{padding-block:16px 48px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .kpi .k{font-size:13px;color:var(--mute);font-weight:600}.kpi .v{font:700 clamp(24px,4vw,30px)/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}.kpi .s{font-size:13px;color:var(--mute)}
+.kpi .jor{width:5.2em;font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;padding:0 6px;background:var(--bg);min-height:40px}
 .kpi.good .v{color:light-dark(#1d7a0c,#6fd651)}.kpi.warn .v{color:light-dark(#b42318,#ff8a80)}
 .bars{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:16px}
 .bars .t{font-weight:700;margin-bottom:8px;font-size:15px}
@@ -374,7 +375,9 @@ function parseSap(items,rects){
 {
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const SW=['#5cc93a','#14b5e8','#e63228','#ffc000','#ff7a1a','#a259d9','#e84393','#1e63d6','#0f9d8a','#8b5a2b','#6b7280','#1f2937'];
-const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.6,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'AP',l:'Asuntos propios',col:'#ff7a1a'}];
+const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.6,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'LD',l:'Libre disposición',col:'#ff7a1a'},{c:'VA',l:'Vacación por antigüedad',col:'#e84393'},{c:'BS',l:'Libre disposición adicional',col:'#8b5a2b'}];
+const NICE={LD:'Libre disposición',VA:'Vacación por antigüedad',BS:'Libre disposición adicional'};
+const DEFAL={V:23,LD:6};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
@@ -402,6 +405,17 @@ if(!Array.isArray(st.types)||!st.types.length)st.types=JSON.parse(JSON.stringify
 st.sheets=st.sheets||{};st.edits=st.edits||{};st.alias=st.alias||{};st.hours=st.hours||{};st.sapInfo=st.sapInfo||{};
 for(const d of DEF.slice(0,3)){const t=st.types.find(x=>x.c===d.c);if(t){if(t.h==null||(t.c==='N'&&(t.h===10||t.h===12.1)))t.h=d.h;if(t.ini==null){t.ini=d.ini;t.fin=d.fin;}}}
 st.fest=st.fest||{};
+(function(){const ren=o=>{if(!o)return;for(const d in o)if(o[d]==='AP')o[d]='LD';};
+  const ap=st.types.find(t=>t.c==='AP');
+  if(ap){if(st.types.some(t=>t.c==='LD'))st.types=st.types.filter(t=>t.c!=='AP');else{ap.c='LD';ap.l='Libre disposición';}
+    for(const k in st.sheets)for(const p of st.sheets[k].people)ren(p.days);
+    for(const p in st.edits)for(const k in st.edits[p])ren(st.edits[p][k]);
+    for(const p in (st.allow||{}))for(const y in st.allow[p]){const a=st.allow[p][y];if('AP' in a){if(!('LD' in a))a.LD=a.AP;delete a.AP;}}
+    for(const s_ of (st.swaps||[])){if(s_.from==='AP')s_.from='LD';if(s_.to==='AP')s_.to='LD';}}
+  for(const d of DEF)if(['LD','VA','BS'].includes(d.c)&&!st.types.some(t=>t.c===d.c))st.types.push({...d});
+  for(const t of st.types){if(NICE[t.c]&&/Lbr\.|antig[üu]ed$|Asuntos/.test(t.l))t.l=NICE[t.c];if(['V','LD','VA','BS'].includes(t.c))t.h=0;}
+  try{if(localStorage.getItem(KEY))localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}
+})();
 const now=new Date();
 let curY=now.getFullYear(),curM=now.getMonth();
 let docRef=null,saving=Promise.resolve();
@@ -453,8 +467,8 @@ function render(){
   const list=st.types.filter(t=>cnt[t.c]).map(t=>[t.l,cnt[t.c],hex(t.col)]);
   for(const c in cnt)if(!T(c))list.push([c,cnt[c],'var(--o)']);
   const shifts=['M','T','N'].reduce((a,c)=>a+(cnt[c]||0),0);
-  const sapH=(st.hours[norm(vn||'')]||{})[k];let calcH=0;for(const c in cnt){const t=T(c);if(t&&t.h)calcH+=t.h*cnt[c];}
-  const hChip=sapH?'<span class="chip">Horas del mes <b>'+esc(sapH)+'</b></span>':(calcH?'<span class="chip">Horas aprox. <b>'+String(Math.round(calcH*10)/10).replace('.',',')+'</b></span>':'');
+  const sapH=(st.hours[norm(vn||'')]||{})[k];let calcH=0;for(const d in mo.days)calcH+=hoursOf(mo.days[d],mo.orig[d]);
+  const hChip=calcH||sapH?'<span class="chip">Horas del mes <b>'+fmtN(calcH)+'</b>'+(sapH?'<small style="color:var(--mute);font-weight:500">SAP: '+esc(sapH)+'</small>':'')+'</span>':'';
   $('tot').innerHTML=mo.has?list.map(([l,v,col])=>'<span class="chip"><i class="dot" style="background:'+col+'"></i>'+esc(l)+' <b>'+v+'</b></span>').join('')+'<span class="chip">Mañanas + tardes + noches <b>'+shifts+'</b></span>'+hChip:'<span class="src">Sin hoja para '+MES[curM]+'. Súbela o pinta los días con la paleta.</span>';
   const nEd=Object.keys(mo.ed).length;
   let src='';
@@ -482,6 +496,15 @@ const fmtN=n=>(Math.round(n*100)/100).toLocaleString('es-ES',{maximumFractionDig
 const pNum=v=>parseFloat(String(v).replace(/\./g,'').replace(',','.'))||0;
 const codeOn=(name,dt)=>monthOf(name,key(dt.getFullYear(),dt.getMonth())).days[dt.getDate()]||'';
 const working=c=>{const t=T(c);return !!(t&&(['M','T','N'].includes(t.c)||t.ini));};
+// Horas que cuenta cada día para la jornada anual:
+// turnos: sus horas · V y LD: las del turno que sustituyen (si no se sabe, una mañana) · VA y BS: siempre 7 h (una noche resta 5,6)
+const hM=()=>{const t=T('M');return t&&t.h?t.h:7;};
+function hoursOf(c,orig){
+  if(!c)return 0;
+  if(c==='V'||c==='LD'){const o=T(orig||'');return o&&['M','T','N'].includes(o.c)?(o.h||0):hM();}
+  if(c==='VA'||c==='BS')return hM();
+  const t=T(c);return t&&t.h?t.h:0;
+}
 const isFest=(y,m,d)=>!!(st.fest[key(y,m)]||{})[d];
 const atTime=(dt,hhmm)=>{const [h,m]=String(hhmm||'').split(':').map(Number);const r=new Date(dt);r.setHours(h||0,m||0,0,0);return r;};
 function shiftSpan(dt,c){const t=T(c);if(!t||!t.ini||!t.fin)return null;const a=atTime(dt,t.ini);let b=atTime(dt,t.fin);if(b<=a)b.setDate(b.getDate()+1);return [a,b];}
@@ -516,7 +539,7 @@ function renderSum(){
     const nd=new Date(y,m+1,0).getDate();const hb={};let calc=0;
     for(let d=1;d<=nd;d++){
       const c=mo.days[d]||'';const dt=new Date(y,m,d);const wd=dt.getDay();
-      if(c){cnt[c]=(cnt[c]||0)+1;const t=T(c);if(t&&t.h){calc+=t.h;hb[c]=(hb[c]||0)+t.h;}}
+      if(c){cnt[c]=(cnt[c]||0)+1;const hv=hoursOf(c,mo.orig[d]);if(hv){calc+=hv;hb[c]=(hb[c]||0)+hv;}}
       const w=working(c);
       if(w&&(wd===0||wd===6))wk++;
       if(isFest(y,m,d)){fests++;if(w)festW++;}
@@ -531,25 +554,25 @@ function renderSum(){
   if(!any){el.innerHTML='';return;}
   const info=(st.sapInfo[p]||{})[y];
   const jo=k=>info&&info.jo.find(x=>x.k===k);
-  const totH=sapAny?sapTot:calcTot;
+  const totH=calcTot;const jor=((st.jornada||{})[y])??1519;const bal=totH-jor;
   const pact=jo('B'),exc=jo('E'),real=jo('A');
   const shifts=(cnt.M||0)+(cnt.T||0)+(cnt.N||0);
   let k='';
-  k+='<div class="kpi"><div class="k">Horas en '+y+'</div><div class="v">'+fmtN(real?real.v:totH)+' h</div><div class="s">'+(real?'jornada real según SAP':sapAny?'suma de las horas de cada mes':'aprox., según el horario de cada turno')+'</div></div>';
-  if(pact)k+='<div class="kpi"><div class="k">Jornada pactada</div><div class="v">'+fmtN(pact.v)+' h</div><div class="s">anual, según SAP</div></div>';
-  if(exc)k+='<div class="kpi '+(exc.v>0?'good':exc.v<0?'warn':'')+'"><div class="k">'+(exc.v>=0?'Exceso de jornada':'Te faltan')+'</div><div class="v">'+(exc.v>0?'+':'')+fmtN(exc.v)+' h</div><div class="s">real menos pactada</div></div>';
+  k+='<div class="kpi"><div class="k">Horas computadas '+y+'</div><div class="v">'+fmtN(totH)+' h</div><div class="s">turnos + vacaciones y libres'+(real?' · SAP: '+fmtN(real.v):'')+'</div></div>';
+  k+='<div class="kpi"><div class="k">Jornada anual</div><div class="v"><input class="jor" type="number" step="0.5" min="0" data-jor="'+y+'" value="'+jor+'" aria-label="Jornada anual en horas"> h</div><div class="s">la que te toca hacer</div></div>';
+  k+='<div class="kpi '+(bal>0?'good':bal<0?'warn':'')+'"><div class="k">'+(bal>=0?'Exceso de jornada':'Horas pendientes')+'</div><div class="v">'+(bal>0?'+':'')+fmtN(Math.abs(bal))+' h</div><div class="s">'+(bal>=0?'por encima de la jornada':'te faltan para la jornada')+(exc?' · SAP: '+(exc.v>0?'+':'')+fmtN(exc.v):'')+'</div></div>';
   k+='<div class="kpi"><div class="k">Turnos</div><div class="v">'+shifts+'</div><div class="s">'+(cnt.M||0)+' mañanas · '+(cnt.T||0)+' tardes · '+nights+' noches</div></div>';
   k+='<div class="kpi"><div class="k">Fines de semana</div><div class="v">'+wk+' días</div><div class="s">sábados y domingos trabajados · '+freeWE+' findes libres enteros</div></div>';
   k+='<div class="kpi"><div class="k">Festivos trabajados</div><div class="v">'+festW+(fests?' de '+fests:'')+'</div><div class="s">'+(fests?'festivos entre semana · '+sunW+' domingos trabajados':'sin festivos marcados (vienen en la cartelera de SAP o márcalos tocando un día)')+'</div></div>';
   k+='<div class="kpi"><div class="k">Racha más larga</div><div class="v">'+best+' días</div><div class="s">trabajando seguidos</div></div>';
-  const mx=Math.max(1,...per.map(r=>Math.max(r.sap||0,r.calc)));
-  const order=st.types.filter(t=>t.h>0);
+  const mx=Math.max(1,...per.map(r=>r.calc));
+  const order=st.types.filter(t=>cnt[t.c]&&per.some(r=>r.hb[t.c]));
   let b='<div class="bars"><div class="t">Horas por mes</div>'+per.map(r=>{
-    const tot=r.sap!=null?r.sap:r.calc;
+    const tot=r.calc;
     const segs=order.map(t=>r.hb[t.c]?'<i style="width:'+(r.hb[t.c]/mx*100).toFixed(2)+'%;background:'+hex(t.col)+'"></i>':'').join('');
     return '<div class="br"><span class="l">'+MES[r.m].slice(0,3)+'</span><span class="b">'+segs+'</span><span class="n">'+(r.has?fmtN(tot):'—')+'</span></div>';}).join('')
-    +'<div class="legend">'+order.filter(t=>cnt[t.c]).map(t=>'<span><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+(t.h?' ('+fmtN(t.h)+' h)':'')+'</span>').join('')+'</div>'
-    +(sapAny?'<p class="note">La cifra de la derecha es la jornada del mes que da SAP. Las barras se calculan con las horas de cada turno.</p>':'')+'</div>';
+    +'<div class="legend">'+order.filter(t=>cnt[t.c]).map(t=>'<span><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+(['M','T','N'].includes(t.c)?' ('+fmtN(t.h)+' h)':'')+'</span>').join('')+'</div>'
+    +'<p class="note">Turnos con sus horas (noche '+fmtN((T('N')||{}).h||0)+' h). Vacaciones y libre disposición cuentan las horas del turno que sustituyen; antigüedad y adicionales, 7 h.</p></div>';
   const others=st.types.filter(t=>!['M','T','N'].includes(t.c)&&cnt[t.c]).map(t=>'<span class="chip"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+' <b>'+cnt[t.c]+'</b></span>').join('');
   let d='';
   if(info&&info.disp.length){
@@ -611,14 +634,14 @@ function renderSwaps(){
 
 // ---- Mis días (lo que te corresponde) y planificador ----
 function usedOf(name,y,c){let n=0,skip=0;for(let m=0;m<12;m++){const mo=monthOf(name,key(y,m));for(const d in mo.days)if(mo.days[d]===c){n++;if(working(mo.orig[d]||''))skip++;}}return {n,skip};}
-function allowOf(name,y){return ((st.allow||{})[norm(name||'')]||{})[y]||{};}
+function allowOf(name,y){return {...DEFAL,...(((st.allow||{})[norm(name||'')]||{})[y]||{})};}
 function renderDays(){
   const el=$('misdias');const name=viewName();if(!name){el.innerHTML='';return;}
   const y=curY;const al=allowOf(name,y);
-  const types=st.types.filter(t=>!working(t.c)&&t.c!=='#');
+  const types=['V','LD','VA','BS'].map(T).filter(Boolean);
   const rows=types.map(t=>{const u=usedOf(name,y,t.c);const have=al[t.c];const left=have!=null&&have!==''?have-u.n:null;
     return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Tengo<input type="number" min="0" max="400" step="1" inputmode="numeric" data-allow="'+esc(t.c)+'" value="'+(have??'')+'" placeholder="—"></label><span class="du">'+u.n+' usados'+(u.skip?'<small>'+u.skip+' sobre turno</small>':'')+'</span><span class="dq '+(left==null?'':left<0?'neg':left===0?'zero':'pos')+'">'+(left==null?'':left<0?'Te pasas '+(-left):'Quedan '+left)+'</span></div>';}).join('');
-  el.innerHTML='<h3>Mis días de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Pon cuántos días te corresponden de cada tipo y la app cuenta los que llevas. Para planificar vacaciones, elige el tipo en la paleta y pinta los días: verás cuántos te quedan y qué turnos te saltas.</p><div class="dias">'+rows+'</div>';
+  el.innerHTML='<h3>Mis días de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Vacaciones (23) y libre disposición (6) vienen puestos. Los de antigüedad y los adicionales los pone cada uno a principio de año. Para planificar vacaciones, elige el tipo en la paleta y pinta los días: verás cuántos te quedan y qué turnos te saltas.</p><div class="dias">'+rows+'</div>';
 }
 function brushInfo(){
   if(!brush||working(brush))return '';
@@ -733,7 +756,7 @@ function applySap(target){
     if(t){if(L.h&&!t.h&&!['M','T','N'].includes(L.c))t.h=L.h;continue;}
     const col=SW.find(c=>!used.has(c))||SW[st.types.length%SW.length];used.add(col);
     const KH={EA:7,VA:7,BS:7,GR:7};
-    st.types.push({c:L.c,l:L.l,col,h:L.h||KH[L.c]||0});
+    st.types.push({c:L.c,l:NICE[L.c]||L.l,col,h:['V','LD','VA','BS'].includes(L.c)?0:(L.h||KH[L.c]||0)});
   }
   // códigos que aparecen en los días pero no en la leyenda (p. ej. # = curso)
   for(const m of r.months)for(const d in m.days){const c=m.days[d];if(T(c))continue;
@@ -852,6 +875,7 @@ document.addEventListener('click',e=>{
   else if(a==='delOk'){delete st.sheets[key(curY,curM)];save();closeSheet();render();}
 });
 document.addEventListener('input',e=>{
+  if(e.target.dataset&&e.target.dataset.jor){const y=e.target.dataset.jor;const v=parseFloat(e.target.value);(st.jornada??={});if(isNaN(v))delete st.jornada[y];else st.jornada[y]=v;clearTimeout(renderSum.t);renderSum.t=setTimeout(()=>{save();render();const el=document.querySelector('[data-jor]');if(el){el.focus();}},700);return;}
   if(e.target.dataset&&e.target.dataset.allow!==undefined){const p=norm(viewName()||'');const al=((st.allow??={})[p]??={})[curY]??={};const v=e.target.value;if(v==='')delete al[e.target.dataset.allow];else al[e.target.dataset.allow]=Math.max(0,parseInt(v,10)||0);clearTimeout(renderDays.t);renderDays.t=setTimeout(()=>{save();const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.allow:null;render();if(f!=null){const el=document.querySelector('[data-allow="'+CSS.escape(f)+'"]');if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n);}catch(_){}}}},500);return;}
   const el=e.target;if(!draft||!el.dataset||el.dataset.i===undefined)return;
   if(el.type==='color'){draft[+el.dataset.i].col=el.value;const sw=el.closest('.ty').querySelector('.ty-h .sw');sw.style.background=el.value;sw.style.color=inkOn(el.value);el.closest('.swatches').querySelectorAll('button').forEach(x=>x.classList.remove('on'));}
