@@ -230,7 +230,7 @@ main{padding-block:16px 48px}
 {
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const SW=['#5cc93a','#14b5e8','#e63228','#ffc000','#ff7a1a','#a259d9','#e84393','#1e63d6','#0f9d8a','#8b5a2b','#6b7280','#1f2937'];
-const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.1,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'AP',l:'Asuntos propios',col:'#ff7a1a'}];
+const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.6,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'AP',l:'Asuntos propios',col:'#ff7a1a'}];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
@@ -256,7 +256,7 @@ function migrate(s){
 try{const s=migrate(JSON.parse(localStorage.getItem(KEY)||'null'));if(s)st=s;}catch(e){}
 if(!Array.isArray(st.types)||!st.types.length)st.types=JSON.parse(JSON.stringify(DEF));
 st.sheets=st.sheets||{};st.edits=st.edits||{};st.alias=st.alias||{};st.hours=st.hours||{};st.sapInfo=st.sapInfo||{};
-for(const d of DEF.slice(0,3)){const t=st.types.find(x=>x.c===d.c);if(t){if(t.h==null||(t.c==='N'&&t.h===10))t.h=d.h;if(t.ini==null){t.ini=d.ini;t.fin=d.fin;}}}
+for(const d of DEF.slice(0,3)){const t=st.types.find(x=>x.c===d.c);if(t){if(t.h==null||(t.c==='N'&&(t.h===10||t.h===12.1)))t.h=d.h;if(t.ini==null){t.ini=d.ini;t.fin=d.fin;}}}
 st.fest=st.fest||{};
 const now=new Date();
 let curY=now.getFullYear(),curM=now.getMonth();
