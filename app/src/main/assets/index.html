@@ -676,16 +676,15 @@ function swapWizard(d){
   if(!isW(c)){toast('Ese día no tienes turno que cambiar');return;}
   wz={y:curY,m:curM,d,c,me};
   const sh=st.sheets[key(curY,curM)];
-  const all=sh?sh.people.map(p=>p.name).filter(n=>norm(n)!==norm(me)):allNames().map(x=>x.name).filter(n=>norm(n)!==norm(me));
-  const free=all.filter(n=>canTake(n,curY,curM,d,c)),rest=all.filter(n=>!free.includes(n));
+  const all=allNames().map(x=>x.name).filter(n=>norm(n)!==norm(me));
+  const free=sh?all.filter(n=>canTake(n,curY,curM,d,c)):[];
   const t=T(c);
-  openSheet('<h2>Cambiar tu '+esc(t.l.toLowerCase())+' del '+fmtD(curY,curM,d)+'</h2><p>¿Quién te lo hace?'+(sh?' Arriba, los que están libres y pueden.':'')+'</p><input class="search" id="wq" placeholder="Buscar o escribir nombre" autocomplete="off"><div class="names" id="wl"></div><div class="row"><button data-act="close">Cancelar</button></div>');
-  const draw=()=>{const raw=$('wq').value.trim();const q=norm(raw);
-    const row=(n,tag)=>'<button data-wzp="'+esc(n)+'">'+esc(n)+'<span>'+tag+'</span></button>';
-    let h=free.filter(n=>!q||norm(n).includes(q)).map(n=>row(n,'libre')).join('')+rest.filter(n=>q&&norm(n).includes(q)).map(n=>{const oc=codeAt(n,curY,curM,d);return row(n,codeAt(n,curY,curM,d-1)==='N'&&!isW(oc)?'sale de noche':(T(oc)?T(oc).l.toLowerCase():'—'));}).join('');
-    if(raw&&!all.some(n=>norm(n)===q))h+=row(raw.toUpperCase(),'nuevo nombre');
-    $('wl').innerHTML=h||'<p>Escribe el nombre del compañero.</p>';};
-  draw();$('wq').addEventListener('input',draw);
+  openSheet('<h2>Cambiar tu '+esc(t.l.toLowerCase())+' del '+fmtD(curY,curM,d)+'</h2>'
+   +'<label class="fl">¿Con quién cambias?<input class="search" id="wq" placeholder="Escribe su nombre" autocomplete="off" list="wqList"></label><datalist id="wqList">'+all.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'
+   +'<div class="row" style="margin-top:0"><button data-act="close">Cancelar</button><button class="pri" data-act="wzName">Seguir</button></div>'
+   +(free.length?'<p class="note" style="margin:14px 0 6px">O toca uno de los que están libres ese día según la hoja:</p><div class="names" id="wl">'+free.map(n=>'<button data-wzp="'+esc(n)+'">'+esc(n)+'<span>libre</span></button>').join('')+'</div>':'<p class="note">Puedes cambiar con cualquiera, también eventuales que no salen en la hoja: escribe su nombre.</p>'));
+  setTimeout(()=>{const i=$('wq');if(i)i.focus();},60);
+  $('wq').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();document.querySelector('[data-act="wzName"]').click();}});
 }
 // días en los que el compañero trabaja y tú puedes hacerle su turno (próximos 62 días con hoja)
 function returnDays(other){
@@ -972,6 +971,7 @@ document.addEventListener('click',e=>{
   else if(a==='wzStart'){swapWizard(editDay.d);}
   else if(a==='wzGo'){wizApply();}
   else if(a==='wzNext'){wizConfirm();}
+  else if(a==='wzName'){const v=$('wq').value.trim();if(!v){toast('Escribe el nombre del compañero');$('wq').focus();return;}const hit=allNames().find(x=>norm(x.name)===norm(v));wizPick(hit?hit.name:v.toUpperCase());}
   else if(a==='swSave'){const w=$('swWith').value.trim();const dir=(document.querySelector('input[name=swDir]:checked')||{}).value||'deben';
     (st.swaps??=[]).push({id:Date.now().toString(36),p:norm(viewName()),date:key(curY,curM)+'-'+String(swapPanel.d).padStart(2,'0'),with:w,dir,from:swapPanel.from,to:swapPanel.to,note:$('swNote').value.trim()});
     save();closeSheet();render();toast('Cambio apuntado');}
