@@ -76,6 +76,11 @@ main{padding-block:16px 48px}
 .day.today{box-shadow:0 0 0 3px var(--ink)}
 .day.fsh::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,transparent 36%,rgba(255,255,255,.75) 36% 41%,transparent 41% 59%,rgba(255,255,255,.75) 59% 64%,transparent 64%)}
 .day.fsh>*{position:relative}
+.day .swn{display:block;order:2;max-width:100%;font:700 11px/1.15 Barlow,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.day .n{order:1}.day .s{order:3}.day .lab{order:4}
+@media(max-width:600px){.day .swn{font-size:10px;letter-spacing:-.2px}}
+.swinfo{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:6px}.swinfo small{color:var(--mute)}.swinfo button{justify-self:start;min-height:40px;border:1px solid var(--line);background:var(--card)}
+.sugs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.sugs button{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px 0 6px;border:1px solid var(--line);background:var(--bg);font-size:14px}.sugs button.on{outline:3px solid var(--ink)}
 .day .ob{position:absolute;top:5px;right:6px;min-width:18px;height:18px;padding:0 3px;border-radius:5px;font:700 12px/18px Barlow,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card);text-decoration:line-through}
 .day.ed:has(.ob)::after{display:none}
 .day .fs{display:inline-block;font-size:13px;line-height:1;color:inherit;opacity:1}
@@ -470,8 +475,8 @@ function render(){
   for(let d=1;d<=nd;d++){
     const c=mo.days[d]||'';if(c)cnt[c]=(cnt[c]||0)+1;const t=T(c);
     const today=d===now.getDate()&&curM===now.getMonth()&&curY===now.getFullYear();
-    const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);const fk=festKind(curY,curM,d,c);if(fk)(fcnt[fk]=(fcnt[fk]||0)+1);const ds_=k+'-'+String(d).padStart(2,'0');const sw=swapsOf().some(s=>s.date===ds_||s.back===ds_);
-    h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'"><span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(sw?' <span class="sb" title="Cambio apuntado">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
+    const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);const fk=festKind(curY,curM,d,c);if(fk)(fcnt[fk]=(fcnt[fk]||0)+1);const ds_=k+'-'+String(d).padStart(2,'0');const swo=swapsOf().find(s=>s.date===ds_||s.back===ds_);const sw=!!swo;const swn=swo&&swo.with?cap(String(swo.with).toLowerCase().split(/\s+/)[0]):'';
+    h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'">'+(swn?'<span class="swn">⇄'+esc(swn)+'</span>':'')+'<span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(sw&&!swn?' <span class="sb" title="Cambio">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
   }
   $('days').innerHTML=h;
   const list=st.types.filter(t=>cnt[t.c]).map(t=>[t.l,cnt[t.c],hex(t.col)]);
@@ -669,50 +674,72 @@ let wz=null;
 function swapWizard(d){
   const me=viewName();const c=codeAt(me,curY,curM,d);
   if(!isW(c)){toast('Ese día no tienes turno que cambiar');return;}
-  const sh=st.sheets[key(curY,curM)];
-  if(!sh||sh.people.length<2){swapPanel(d);toast('Sin la hoja del mes no veo a los compañeros: apúntalo a mano');return;}
   wz={y:curY,m:curM,d,c,me};
-  const cands=sh.people.map(p=>p.name).filter(n=>norm(n)!==norm(me)&&canTake(n,curY,curM,d,c));
+  const sh=st.sheets[key(curY,curM)];
+  const all=sh?sh.people.map(p=>p.name).filter(n=>norm(n)!==norm(me)):allNames().map(x=>x.name).filter(n=>norm(n)!==norm(me));
+  const free=all.filter(n=>canTake(n,curY,curM,d,c)),rest=all.filter(n=>!free.includes(n));
   const t=T(c);
-  openSheet('<h2>Cambiar tu '+esc(t.l.toLowerCase())+'</h2><p>'+fmtD(curY,curM,d)+' · '+esc(t.l)+(t.ini?' '+esc(t.ini)+'–'+esc(t.fin):'')+'. ¿Quién te lo hace? Salen los compañeros libres que pueden (sin los que salen de noche).</p><input class="search" id="wq" placeholder="Buscar compañero" autocomplete="off"><div class="names" id="wl"></div><div class="row"><button data-act="close">Cancelar</button></div>');
-  const draw=()=>{const q=norm($('wq').value);$('wl').innerHTML=cands.filter(n=>!q||norm(n).includes(q)).map(n=>'<button data-wzp="'+esc(n)+'">'+esc(n)+'<span>'+returnDays(n).length+' días para devolver</span></button>').join('')||'<p>Nadie libre puede ese día.</p>';};
+  openSheet('<h2>Cambiar tu '+esc(t.l.toLowerCase())+' del '+fmtD(curY,curM,d)+'</h2><p>¿Quién te lo hace?'+(sh?' Arriba, los que están libres y pueden.':'')+'</p><input class="search" id="wq" placeholder="Buscar o escribir nombre" autocomplete="off"><div class="names" id="wl"></div><div class="row"><button data-act="close">Cancelar</button></div>');
+  const draw=()=>{const raw=$('wq').value.trim();const q=norm(raw);
+    const row=(n,tag)=>'<button data-wzp="'+esc(n)+'">'+esc(n)+'<span>'+tag+'</span></button>';
+    let h=free.filter(n=>!q||norm(n).includes(q)).map(n=>row(n,'libre')).join('')+rest.filter(n=>q&&norm(n).includes(q)).map(n=>{const oc=codeAt(n,curY,curM,d);return row(n,codeAt(n,curY,curM,d-1)==='N'&&!isW(oc)?'sale de noche':(T(oc)?T(oc).l.toLowerCase():'—'));}).join('');
+    if(raw&&!all.some(n=>norm(n)===q))h+=row(raw.toUpperCase(),'nuevo nombre');
+    $('wl').innerHTML=h||'<p>Escribe el nombre del compañero.</p>';};
   draw();$('wq').addEventListener('input',draw);
 }
-// días en los que el compañero trabaja y tú puedes hacerle su turno (este mes y el siguiente)
+// días en los que el compañero trabaja y tú puedes hacerle su turno (próximos 62 días con hoja)
 function returnDays(other){
   const out=[];const me=wz.me;
-  for(let i=1;i<=62;i++){const [y,m,d]=dOf(wz.y,wz.m,wz.d+i);if(y>wz.y+1)break;
-    const sh=st.sheets[key(y,m)];if(!sh)continue;
+  for(let i=1;i<=62;i++){const [y,m,d]=dOf(wz.y,wz.m,wz.d+i);
+    if(!st.sheets[key(y,m)])continue;
     const oc=codeAt(other,y,m,d);if(!isW(oc))continue;
     if(!canTake(me,y,m,d,oc))continue;
-    if(!canTake(other,y,m,d,'')&&false)continue;
     out.push({y,m,d,c:oc});}
   return out;
 }
 function wizPick(other){
-  wz.other=other;const days=returnDays(other);
-  openSheet('<h2>¿Cuándo se lo devuelves?</h2><p><b>'+esc(other)+'</b> te hace el '+fmtD(wz.y,wz.m,wz.d)+'. Elige qué turno suyo haces tú a cambio (días en los que puedes):</p><div class="names" id="wd">'+days.map((r,i)=>{const t=T(r.c);return '<button data-wzd="'+i+'"><span style="display:flex;align-items:center;gap:8px;color:inherit"><span class="mini-sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(r.c)+'</span>'+fmtD(r.y,r.m,r.d)+'</span><span>'+esc(t.l)+'</span></button>';}).join('')+'</div><div class="row"><button data-wzd="later">Todavía no: se lo debo</button><button data-act="close">Cancelar</button></div>');
-  wz.days=days;
+  wz.other=other;
+  const sug=returnDays(other).slice(0,8);
+  const iso=(y,m,d)=>{const [a,b,c]=dOf(y,m,d);return a+'-'+String(b+1).padStart(2,'0')+'-'+String(c).padStart(2,'0');};
+  const def=sug[0]?iso(sug[0].y,sug[0].m,sug[0].d):iso(wz.y,wz.m,wz.d+1);
+  openSheet('<h2>¿Qué día le haces tú?</h2><p>Cambio con <b>'+esc(other)+'</b>. Elige el día y el turno que le haces a cambio.</p>'
+   +(sug.length?'<div class="sugs">'+sug.map(r=>{const t=T(r.c);return '<button data-wzs="'+iso(r.y,r.m,r.d)+'|'+r.c+'"><span class="mini-sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(r.c)+'</span>'+fmtD(r.y,r.m,r.d)+'</button>';}).join('')+'</div>':'')
+   +'<label class="fl">Día<input class="search" type="date" id="wzDate" value="'+def+'"></label>'
+   +'<div class="fl">Turno</div><div class="pick" id="wzSh">'+['M','T','N'].map(c=>{const t=T(c);return '<button data-wzc="'+c+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+c+'</b><small>'+esc(t.l)+'</small></button>';}).join('')+'</div>'
+   +'<p class="note" id="wzWarn"></p><div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="wzNext">Seguir</button></div>');
+  const sync=()=>{const v=$('wzDate').value;if(!v)return;const [y,m,d]=v.split('-').map(Number);const oc=codeAt(other,y,m-1,d);
+    if(isW(oc))wz.bc=oc;else if(!wz.bc)wz.bc=wz.c;
+    document.querySelectorAll('#wzSh button').forEach(b=>b.classList.toggle('cur',b.dataset.wzc===wz.bc));
+    const mine=codeAt(wz.me,y,m-1,d);const w=[];
+    if(isW(mine))w.push('Ese día ya tienes '+T(mine).l.toLowerCase()+'.');
+    if(codeAt(wz.me,y,m-1,d-1)==='N')w.push('Sales de noche el día anterior.');
+    if(st.sheets[key(y,m-1)]&&!isW(oc))w.push(other+' no trabaja ese día según la hoja.');
+    $('wzWarn').textContent=w.join(' ');};
+  wz.bc=null;$('wzDate').addEventListener('change',()=>{wz.bc=null;sync();});sync();
 }
-function wizConfirm(i){
-  const r=i==='later'?null:wz.days[+i];wz.r=r;
-  const t=T(wz.c);
-  openSheet('<h2>Confirmar cambio</h2><div class="disp"><div class="r"><span><b>'+fmtD(wz.y,wz.m,wz.d)+'</b><br><small>Tú: libre · '+esc(wz.other)+': '+esc(t.l)+'</small></span></div>'+(r?'<div class="r"><span><b>'+fmtD(r.y,r.m,r.d)+'</b><br><small>Tú: '+esc(T(r.c).l)+' · '+esc(wz.other)+': libre</small></span></div>':'<div class="r"><span><small>Queda apuntado que <b>le debes</b> un turno a '+esc(wz.other)+'.</small></span></div>')+'</div><p class="note">Se cambia en tu calendario y en el de '+esc(wz.other)+', y se apunta en "Cambios de turno". Se puede deshacer desde ahí.</p><div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="wzGo">Hacer el cambio</button></div>');
+function wizConfirm(){
+  const v=$('wzDate').value;if(!v){toast('Elige el día');return;}
+  const [y,m,d]=v.split('-').map(Number);wz.r={y,m:m-1,d,c:wz.bc||wz.c};
+  const r=wz.r,t=T(wz.c),bt=T(r.c);
+  openSheet('<h2>Confirmar cambio</h2><div class="disp"><div class="r"><span><b>'+fmtD(wz.y,wz.m,wz.d)+'</b><br><small>'+esc(wz.other)+' te hace tu '+esc(t.l.toLowerCase())+' · tú libre</small></span></div><div class="r"><span><b>'+fmtD(r.y,r.m,r.d)+'</b><br><small>Tú le haces su '+esc(bt.l.toLowerCase())+' a '+esc(wz.other)+'</small></span></div></div><p class="note">Se cambia en tu calendario'+(allNames().some(x=>norm(x.name)===norm(wz.other))?' y en el de '+esc(wz.other):'')+'. Lo puedes deshacer cuando quieras tocando cualquiera de los dos días.</p><div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="wzGo">Hacer el cambio</button></div>');
 }
 function wizApply(){
-  const ops=[];
-  const put=(name,y,m,d,v)=>{const k=key(y,m);const mo=monthOf(name,k);const p=norm(name);
-    const prev=Object.prototype.hasOwnProperty.call((st.edits[p]||{})[k]||{},d)?st.edits[p][k][d]:undefined;
-    ops.push({name,k,d,prev});setEdit(name,k,d,(mo.orig[d]||'')===v?undefined:v);};
-  put(wz.me,wz.y,wz.m,wz.d,'');put(wz.other,wz.y,wz.m,wz.d,wz.c);
-  if(wz.r){put(wz.me,wz.r.y,wz.r.m,wz.r.d,wz.r.c);put(wz.other,wz.r.y,wz.r.m,wz.r.d,'');}
-  (st.swaps??=[]).push({id:Date.now().toString(36),p:norm(wz.me),date:key(wz.y,wz.m)+'-'+String(wz.d).padStart(2,'0'),with:wz.other,dir:wz.r?'ok':'debo',from:wz.c,to:'',note:wz.r?'Te lo devuelve: haces su '+T(wz.r.c).l.toLowerCase()+' del '+fmtD(wz.r.y,wz.r.m,wz.r.d):'Pendiente de devolver',ops,back:wz.r?key(wz.r.y,wz.r.m)+'-'+String(wz.r.d).padStart(2,'0'):''});
+  const ops=[];const known=allNames().some(x=>norm(x.name)===norm(wz.other));
+  const put=(name,y,m,d,v)=>{const [a,b,c]=dOf(y,m,d);const k=key(a,b);const mo=monthOf(name,k);const p=norm(name);
+    const prev=Object.prototype.hasOwnProperty.call((st.edits[p]||{})[k]||{},c)?st.edits[p][k][c]:undefined;
+    ops.push({name,k,d:c,prev});setEdit(name,k,c,(mo.orig[c]||'')===v?undefined:v);};
+  const r=wz.r;
+  put(wz.me,wz.y,wz.m,wz.d,'');if(known)put(wz.other,wz.y,wz.m,wz.d,wz.c);
+  put(wz.me,r.y,r.m,r.d,r.c);if(known)put(wz.other,r.y,r.m,r.d,'');
+  const ds=(y,m,d)=>{const [a,b,c]=dOf(y,m,d);return key(a,b)+'-'+String(c).padStart(2,'0');};
+  (st.swaps??=[]).push({id:Date.now().toString(36),p:norm(wz.me),date:ds(wz.y,wz.m,wz.d),back:ds(r.y,r.m,r.d),with:wz.other,dir:'ok',from:wz.c,to:r.c,ops});
   undoStack=[];save();closeSheet();render();toast('Cambio hecho con '+wz.other);wz=null;
 }
+function swapAt(d){const ds_=key(curY,curM)+'-'+String(d).padStart(2,'0');return swapsOf().find(s=>s.date===ds_||s.back===ds_);}
 function swapUndo(id){
   const s_=(st.swaps||[]).find(x=>x.id===id);if(!s_)return;
   for(const o of (s_.ops||[]).slice().reverse())setEdit(o.name,o.k,o.d,o.prev);
-  st.swaps=st.swaps.filter(x=>x.id!==id);save();render();toast('Cambio deshecho');
+  st.swaps=st.swaps.filter(x=>x.id!==id);save();closeSheet();render();toast('Cambio deshecho');
 }
 
 function renderSwaps(){
@@ -720,8 +747,8 @@ function renderSwaps(){
   if(!list.length){el.innerHTML='';return;}
   const pend=list.filter(s=>s.dir!=='ok');const deben=pend.filter(s=>s.dir==='deben').length,debo=pend.filter(s=>s.dir==='debo').length;
   const lab=c=>T(c)?T(c).l:(c||'libre');
-  el.innerHTML='<h3>Cambios de turno</h3><p class="lead">'+(pend.length?(deben?deben+' te deben':'')+(deben&&debo?' · ':'')+(debo?debo+' debes tú':''):'Todo devuelto.')+'</p><div class="disp">'+list.map(s=>{const [y,m,d]=s.date.split('-').map(Number);
-    return '<div class="r sw-r'+(s.dir==='ok'?' done':'')+'"><span><b>'+d+' '+MES[m-1].slice(0,3)+' '+y+'</b> · '+esc(s.with||'—')+'<br><small>'+(s.ops?'Te hace tu '+esc(lab(s.from).toLowerCase()):esc(lab(s.from))+' → '+esc(lab(s.to)))+(s.note?' · '+esc(s.note):'')+'</small></span><span class="sw-a"><em class="'+s.dir+'">'+(s.dir==='deben'?'Me debe':s.dir==='debo'?'Le debo':'Cerrado')+'</em>'+(s.dir!=='ok'?'<button data-swok="'+s.id+'">Devuelto</button>':'')+(s.ops?'<button data-swundo="'+s.id+'">Deshacer</button>':'<button data-swdel="'+s.id+'" aria-label="Borrar">✕</button>')+'</span></div>';}).join('')+'</div>';
+  el.innerHTML='<h3>Cambios de turno</h3><p class="lead">'+list.length+' cambio'+(list.length>1?'s':'')+' en tu calendario. Toca un día con ⇄ para verlo o deshacerlo.</p><div class="disp">'+list.map(s=>{const [y,m,d]=s.date.split('-').map(Number);
+    return '<div class="r sw-r'+(s.dir==='ok'?' done':'')+'"><span><b>'+d+' '+MES[m-1].slice(0,3)+' '+y+'</b> · '+esc(s.with||'—')+'<br><small>'+(s.ops&&s.back?(()=>{const [y2,m2,d2]=s.back.split('-').map(Number);return 'Te hace tu '+esc(lab(s.from).toLowerCase())+' · tú le haces su '+esc(lab(s.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2);})():esc(lab(s.from))+' → '+esc(lab(s.to))+(s.note?' · '+esc(s.note):''))+'</small></span><span class="sw-a">'+(s.ops?'<button data-swundo="'+s.id+'">Deshacer</button>':'<button data-swdel="'+s.id+'" aria-label="Borrar">✕</button>')+'</span></div>';}).join('')+'</div>';
 }
 
 // ---- Mis días (lo que te corresponde) y planificador ----
@@ -909,7 +936,7 @@ function pickPerson(mode){
 function editDay(d){
   const mo=monthOf(viewName(),key(curY,curM));const c=mo.days[d]||'';const o=mo.sh?(mo.orig[d]||''):null;
   const lab=x=>{const t=T(x);return t?t.l:(x||'libre');};
-  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p><div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+'<button data-act="swapNew">Apuntar a mano</button><button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
+  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small><button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
   editDay.d=d;
 }
 
@@ -932,9 +959,10 @@ document.addEventListener('click',e=>{
   if(b.dataset.set!==undefined){if(setDay(editDay.d,b.dataset.set)){save();render();toast('Día '+editDay.d+' cambiado',true);}closeSheet();return;}
   if(b.dataset.swok){const s_=(st.swaps||[]).find(x=>x.id===b.dataset.swok);if(s_){s_.dir='ok';save();render();}return;}
   if(b.dataset.wzp!==undefined){wizPick(b.dataset.wzp);return;}
-  if(b.dataset.wzd!==undefined){wizConfirm(b.dataset.wzd);return;}
+  if(b.dataset.wzs!==undefined){const [dt,c]=b.dataset.wzs.split('|');$('wzDate').value=dt;wz.bc=c;document.querySelectorAll('#wzSh button').forEach(x=>x.classList.toggle('cur',x.dataset.wzc===c));document.querySelectorAll('.sugs button').forEach(x=>x.classList.toggle('on',x===b));$('wzWarn').textContent='';return;}
+  if(b.dataset.wzc!==undefined){wz.bc=b.dataset.wzc;document.querySelectorAll('#wzSh button').forEach(x=>x.classList.toggle('cur',x===b));return;}
   if(b.dataset.swundo){swapUndo(b.dataset.swundo);return;}
-  if(b.dataset.swdel){st.swaps=(st.swaps||[]).filter(x=>x.id!==b.dataset.swdel);save();render();return;}
+  if(b.dataset.swdel){st.swaps=(st.swaps||[]).filter(x=>x.id!==b.dataset.swdel);save();closeSheet();render();return;}
   if(b.dataset.col){syncDraft();draft[+b.dataset.i].col=b.dataset.col;colorsPanel();return;}
   if(b.dataset.del!==undefined){syncDraft();draft.splice(+b.dataset.del,1);colorsPanel();return;}
   const a=b.dataset.act||b.id;
@@ -943,6 +971,7 @@ document.addEventListener('click',e=>{
   else if(a==='swapNew'){swapPanel(editDay.d);}
   else if(a==='wzStart'){swapWizard(editDay.d);}
   else if(a==='wzGo'){wizApply();}
+  else if(a==='wzNext'){wizConfirm();}
   else if(a==='swSave'){const w=$('swWith').value.trim();const dir=(document.querySelector('input[name=swDir]:checked')||{}).value||'deben';
     (st.swaps??=[]).push({id:Date.now().toString(36),p:norm(viewName()),date:key(curY,curM)+'-'+String(swapPanel.d).padStart(2,'0'),with:w,dir,from:swapPanel.from,to:swapPanel.to,note:$('swNote').value.trim()});
     save();closeSheet();render();toast('Cambio apuntado');}
