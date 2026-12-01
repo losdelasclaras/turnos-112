@@ -73,6 +73,8 @@ main{padding-block:16px 48px}
 .day .lab{font-size:12px;font-weight:600;align-self:flex-end;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .day.has{border-color:transparent}
 .day.today{box-shadow:0 0 0 3px var(--ink)}
+.day.fsh::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(135deg,transparent 36%,rgba(255,255,255,.75) 36% 41%,transparent 41% 59%,rgba(255,255,255,.75) 59% 64%,transparent 64%)}
+.day.fsh>*{position:relative}
 .day .fs{display:inline-block;font-size:13px;line-height:1;color:inherit;opacity:1}
 .day .fb{display:inline-block;font:700 11px/1 Barlow,sans-serif;padding:2px 4px;border-radius:4px;background:#1e63d6;color:#fff;vertical-align:1px;opacity:1}
 .day:not(.has).fest{background:light-dark(#e8f0fd,#16233a)}
@@ -465,13 +467,13 @@ function render(){
     const c=mo.days[d]||'';if(c)cnt[c]=(cnt[c]||0)+1;const t=T(c);
     const today=d===now.getDate()&&curM===now.getMonth()&&curY===now.getFullYear();
     const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);const fk=festKind(curY,curM,d,c);if(fk)(fcnt[fk]=(fcnt[fk]||0)+1);const sw=swapsOf().some(s=>s.date===k+'-'+String(d).padStart(2,'0'));
-    h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'"><span class="n">'+d+(fe?' <span class="fb">F</span>':'')+(sw?' <span class="sb" title="Cambio apuntado">⇄</span>':'')+(fk?' <span class="fs" title="'+(fk==='n'?'Noche festiva':'Turno en festivo')+'">★</span>':'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
+    h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'"><span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(sw?' <span class="sb" title="Cambio apuntado">⇄</span>':'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
   }
   $('days').innerHTML=h;
   const list=st.types.filter(t=>cnt[t.c]).map(t=>[t.l,cnt[t.c],hex(t.col)]);
   for(const c in cnt)if(!T(c))list.push([c,cnt[c],'var(--o)']);
   const shifts=['M','T','N'].reduce((a,c)=>a+(cnt[c]||0),0);
-  const fChip=(fcnt.n||fcnt.d)?'<span class="chip">★ Turnos festivos <b>'+((fcnt.n||0)+(fcnt.d||0))+'</b><small style="color:var(--mute);font-weight:500">'+(fcnt.n||0)+' noches · '+(fcnt.d||0)+' días</small></span>':'';
+  const fChip=(fcnt.n||fcnt.d)?'<span class="chip">Turnos festivos <b>'+((fcnt.n||0)+(fcnt.d||0))+'</b><small style="color:var(--mute);font-weight:500">'+(fcnt.n||0)+' noches · '+(fcnt.d||0)+' días</small></span>':'';
   const sapH=(st.hours[norm(vn||'')]||{})[k];let calcH=0;for(const d in mo.days)calcH+=hoursOf(mo.days[d],mo.orig[d]);
   const hChip=calcH||sapH?'<span class="chip">Horas del mes <b>'+fmtN(calcH)+'</b>'+(sapH?'<small style="color:var(--mute);font-weight:500">SAP: '+esc(sapH)+'</small>':'')+'</span>':'';
   $('tot').innerHTML=mo.has?list.map(([l,v,col])=>'<span class="chip"><i class="dot" style="background:'+col+'"></i>'+esc(l)+' <b>'+v+'</b></span>').join('')+'<span class="chip">Mañanas + tardes + noches <b>'+shifts+'</b></span>'+hChip+fChip:'<span class="src">Sin hoja para '+MES[curM]+'. Súbela o pinta los días con la paleta.</span>';
@@ -584,7 +586,7 @@ function renderSum(){
   k+='<div class="kpi '+(bal>0?'good':bal<0?'warn':'')+'"><div class="k">'+(bal>=0?'Exceso de jornada':'Horas pendientes')+'</div><div class="v">'+(bal>0?'+':'')+fmtN(Math.abs(bal))+' h</div><div class="s">'+(bal>=0?'por encima de la jornada':'te faltan para la jornada')+(exc?' · SAP: '+(exc.v>0?'+':'')+fmtN(exc.v):'')+'</div></div>';
   k+='<div class="kpi"><div class="k">Turnos</div><div class="v">'+shifts+'</div><div class="s">'+(cnt.M||0)+' mañanas · '+(cnt.T||0)+' tardes · '+nights+' noches</div></div>';
   k+='<div class="kpi"><div class="k">Fines de semana</div><div class="v">'+wk+' días</div><div class="s">sábados y domingos trabajados · '+freeWE+' findes libres enteros</div></div>';
-  k+='<div class="kpi"><div class="k">★ Turnos festivos</div><div class="v">'+(fN+fD)+'</div><div class="s">'+fN+' noches festivas (sábado o víspera) · '+fD+' días en domingo o festivo</div></div>';
+  k+='<div class="kpi"><div class="k">Turnos festivos</div><div class="v">'+(fN+fD)+'</div><div class="s">'+fN+' noches festivas (sábado o víspera) · '+fD+' días en domingo o festivo</div></div>';
   k+='<div class="kpi"><div class="k">Festivos trabajados</div><div class="v">'+festW+(fests?' de '+fests:'')+'</div><div class="s">'+(fests?'festivos entre semana · '+sunW+' domingos trabajados':'sin festivos marcados (vienen en la cartelera de SAP o márcalos tocando un día)')+'</div></div>';
   k+='<div class="kpi"><div class="k">Racha más larga</div><div class="v">'+best+' días</div><div class="s">trabajando seguidos</div></div>';
   const mx=Math.max(1,...per.map(r=>r.calc));
@@ -686,7 +688,8 @@ async function shareMonth(){
     const bg=c?(t?hex(t.col):'#c9d0cc'):'#ffffff';const ink=c?(t?inkOn(t.col):'#111'):'#14201b';
     x.fillStyle=bg;x.strokeStyle='#dfe4e0';x.lineWidth=2;x.beginPath();x.roundRect(cx+5,cy+5,cw-10,ch-10,16);x.fill();if(!c)x.stroke();
     x.fillStyle=ink;x.globalAlpha=.8;x.textAlign='left';x.font='600 28px '+F;x.fillText(String(d),cx+18,cy+42);x.globalAlpha=1;
-    if(isFest(y,m,d)){x.fillStyle='#1e63d6';x.beginPath();x.roundRect(cx+cw-46,cy+16,30,28,6);x.fill();x.fillStyle='#fff';x.font='700 20px '+F;x.textAlign='center';x.fillText('F',cx+cw-31,cy+37);}
+    if(isFest(y,m,d)&&!festKind(y,m,d,c)){x.fillStyle='#1e63d6';x.beginPath();x.roundRect(cx+cw-46,cy+16,30,28,6);x.fill();x.fillStyle='#fff';x.font='700 20px '+F;x.textAlign='center';x.fillText('F',cx+cw-31,cy+37);}
+    if(festKind(y,m,d,c)){x.save();x.beginPath();x.roundRect(cx+5,cy+5,cw-10,ch-10,16);x.clip();x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=9;for(const f of [.38,.62]){x.beginPath();x.moveTo(cx+cw*f-ch*.6,cy-10);x.lineTo(cx+cw*f+ch*.6,cy+ch+10);x.stroke();}x.restore();}
     if(c){x.fillStyle=ink;x.textAlign='right';x.font='700 64px '+FC;x.fillText(c,cx+cw-20,cy+ch-28);}
   }
   const rowsN=Math.ceil((off+nd)/7);let ly=gy+rowsN*ch+50;x.textAlign='left';
