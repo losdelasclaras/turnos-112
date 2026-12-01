@@ -150,7 +150,7 @@ main{padding-block:16px 48px}
 <main class="wrap">
   <section class="empty" id="empty" hidden>
     <h2>Pasa el cuadrante a tu calendario</h2>
-    <p>Sube el PDF del mes (por ejemplo ENERO_2027.pdf), elige tu nombre de la lista y tus mañanas, tardes y noches quedan en tu calendario. Puedes subir varios meses a la vez.</p>
+    <p>Sube tu <b>cartelera anual</b> (el PDF personal de SAP con todo el año) o la <b>hoja del mes</b> del cuadrante. Tus mañanas, tardes, noches, vacaciones y demás quedan en tu calendario.</p>
     <label class="btn">Elegir PDF<input type="file" id="file2" accept="application/pdf,.pdf" multiple></label>
   </section>
   <section class="pal" id="pal">
@@ -203,12 +203,13 @@ function migrate(s){
 }
 try{const s=migrate(JSON.parse(localStorage.getItem(KEY)||'null'));if(s)st=s;}catch(e){}
 if(!Array.isArray(st.types)||!st.types.length)st.types=JSON.parse(JSON.stringify(DEF));
-st.sheets=st.sheets||{};st.edits=st.edits||{};
+st.sheets=st.sheets||{};st.edits=st.edits||{};st.alias=st.alias||{};st.hours=st.hours||{};
 const now=new Date();
 let curY=2027,curM=0;
 if(now.getFullYear()>=2027){curY=now.getFullYear();curM=now.getMonth();}
 let docRef=null,saving=Promise.resolve();
-let pending=[],brush=null,undoStack=[],draft=null,pickMode='me';
+let pending=[],sapQ=[],brush=null,undoStack=[],draft=null,pickMode='me';
+const pretty=n=>{const m=String(n).split(',');return (m.length>1?m[1].trim()+' '+m[0].trim():String(n)).replace(/\s+/g,' ').trim();};
 
 const T=c=>st.types.find(t=>t.c===c);
 const sty=c=>{const t=T(c);const col=t?hex(t.col):'';return c?(t?'background:'+col+';color:'+inkOn(col):'background:var(--o)'):'';};
@@ -255,7 +256,9 @@ function render(){
   const list=st.types.filter(t=>cnt[t.c]).map(t=>[t.l,cnt[t.c],hex(t.col)]);
   for(const c in cnt)if(!T(c))list.push([c,cnt[c],'var(--o)']);
   const shifts=['M','T','N'].reduce((a,c)=>a+(cnt[c]||0),0);
-  $('tot').innerHTML=mo.has?list.map(([l,v,col])=>'<span class="chip"><i class="dot" style="background:'+col+'"></i>'+esc(l)+' <b>'+v+'</b></span>').join('')+'<span class="chip">Mañanas + tardes + noches <b>'+shifts+'</b></span>':'<span class="src">Sin hoja para '+MES[curM]+'. Súbela o pinta los días con la paleta.</span>';
+  const sapH=(st.hours[norm(vn||'')]||{})[k];let calcH=0;for(const c in cnt){const t=T(c);if(t&&t.h)calcH+=t.h*cnt[c];}
+  const hChip=sapH?'<span class="chip">Horas del mes <b>'+esc(sapH)+'</b></span>':(calcH?'<span class="chip">Horas aprox. <b>'+String(Math.round(calcH*10)/10).replace('.',',')+'</b></span>':'');
+  $('tot').innerHTML=mo.has?list.map(([l,v,col])=>'<span class="chip"><i class="dot" style="background:'+col+'"></i>'+esc(l)+' <b>'+v+'</b></span>').join('')+'<span class="chip">Mañanas + tardes + noches <b>'+shifts+'</b></span>'+hChip:'<span class="src">Sin hoja para '+MES[curM]+'. Súbela o pinta los días con la paleta.</span>';
   const nEd=Object.keys(mo.ed).length;
   let src='';
   if(mo.sh){src='De '+esc(mo.sh.src||'PDF')+(mo.sh.at?' · '+esc(new Date(mo.sh.at).toLocaleDateString('es-ES')):'');if(!mo.row&&vn)src+=' · '+esc(vn)+' no aparece en esta hoja';}
@@ -306,6 +309,7 @@ async function readPdf(file){
   for(let p=1;p<=doc.numPages;p++){
     const pg=await doc.getPage(p);const vp=pg.getViewport({scale:1});const tc=await pg.getTextContent();
     const items=tc.items.map(i=>({s:i.str,x:i.transform[4],y:vp.height-i.transform[5],w:i.width}));
+    const sap=parseSap(items);if(sap){if(sap.months.length){sap.src='cartelera anual (SAP)';out.push(sap);}continue;}
     try{const r=parseSheet(items);r.src=file.name;out.push(r);}catch(e){if(doc.numPages===1)throw e;}
   }
   return out;
@@ -313,17 +317,55 @@ async function readPdf(file){
 
 async function onFiles(files){
   if(!files||!files.length)return;
-  pending=[];
+  pending=[];sapQ=[];
   for(const f of files){
     try{
       for(const r of await readPdf(f)){
+        if(r.kind==='sap'){sapQ.push(r);continue;}
         if(r.month<0){const mm=norm(f.name).match(/ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE/);if(mm)r.month=MES.indexOf(mm[0].toLowerCase());}
         if(!r.year){const yy=f.name.match(/20\d\d/);if(yy)r.year=+yy[0];}
         pending.push(r);
       }
     }catch(e){toast(f.name+': '+(e.message||'no se pudo leer'));}
   }
-  if(pending.length)proceed();
+  nextSap();
+}
+
+
+// ---- Cartelera anual personal (SAP) ----
+function nextSap(){
+  if(!sapQ.length){if(pending.length)proceed();return;}
+  const r=sapQ[0];const who=pretty(r.name)||'esta persona';
+  if(!st.me){st.me=who;return applySap(st.me);}
+  if(norm(who)===norm(st.me)||st.alias[norm(r.name)]===norm(st.me))return applySap(st.me);
+  openSheet('<h2>¿Esta cartelera es tuya?</h2><p>El PDF es de <b>'+esc(who)+'</b> y en la app eres <b>'+esc(st.me)+'</b>.</p><div class="row"><button data-act="sapOther">No, es de otra persona</button><button class="pri" data-act="sapMine">Sí, soy yo</button></div>');
+}
+function applySap(target){
+  const r=sapQ.shift();closeSheet();
+  // tipos de la leyenda que falten en la paleta
+  const used=new Set(st.types.map(t=>hex(t.col).toLowerCase()));
+  for(const L of r.legend){
+    if(L.c==='D')continue;
+    const t=T(L.c);
+    if(t){if(L.h&&!t.h)t.h=L.h;continue;}
+    const col=SW.find(c=>!used.has(c))||SW[st.types.length%SW.length];used.add(col);
+    st.types.push({c:L.c,l:L.l,col,h:L.h||0});
+  }
+  const p=norm(target),at=new Date().toISOString();
+  for(const m of r.months){
+    const k=key(r.year,m.month);
+    const sh=st.sheets[k]||(st.sheets[k]={src:r.src,at,people:[],personal:true});
+    const row=sh.people.find(x=>norm(x.name)===p)||rowOf(sh,target);
+    if(row)row.days={...m.days};else sh.people.push({name:target,days:{...m.days}});
+    if(m.hours)(st.hours[p]??={})[k]=m.hours;
+    const ek=(st.edits[p]||{})[k];
+    if(ek){for(const d in ek)if((m.days[d]||'')===ek[d])delete ek[d];if(!Object.keys(ek).length)delete st.edits[p][k];}
+  }
+  st.view=p===norm(st.me)?'':target;
+  curY=r.year;curM=now.getFullYear()===r.year?now.getMonth():0;
+  undoStack=[];save();render();
+  toast('Año '+r.year+' guardado: '+r.months.length+' meses de '+target);
+  setTimeout(nextSap,300);
 }
 
 function askMonth(){
@@ -387,6 +429,8 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act||b.id;
   if(a==='close'){pending=[];closeSheet();}
   else if(a==='stopbrush'){brush=null;render();}
+  else if(a==='sapMine'){st.alias[norm(sapQ[0].name)]=norm(st.me);applySap(st.me);}
+  else if(a==='sapOther'){applySap(pretty(sapQ[0].name));}
   else if(a==='undo'){const u=undoStack.pop();if(u){setEdit(u.name,u.k,u.d,u.prev);st.view=norm(u.name)===norm(st.me)?'':u.name;const[y,m]=u.k.split('-');curY=+y;curM=+m-1;save();render();}$('toast').classList.remove('on');}
   else if(a==='colors'){draft=null;colorsPanel();}
   else if(a==='addType'){syncDraft();const used=new Set(draft.map(t=>t.c));let c='X';for(const k of ['C','G','F','B','R','X','Y','Z'])if(!used.has(k)){c=k;break;}draft.push({c,l:'Nuevo turno',col:SW[draft.length%SW.length]});colorsPanel();setTimeout(()=>{const l=$('panel').querySelectorAll('.lbl');const el=l[l.length-1];el&&el.focus();el&&el.select();},30);}
@@ -479,7 +523,7 @@ render();
     if(!d||!u)return;const uid=await u.id();if(!uid)return;
     docRef=d.collection('data/users/'+uid).doc('turnos');
     const s=await docRef.get();
-    if(s.exists){const v=migrate(JSON.parse(JSON.stringify(s.data()||{})));if(v&&(v.upd||0)>=(st.upd||0)){st=v;st.sheets=st.sheets||{};st.edits=st.edits||{};if(!Array.isArray(st.types)||!st.types.length)st.types=JSON.parse(JSON.stringify(DEF));try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}render();}else if(st.upd)save();}
+    if(s.exists){const v=migrate(JSON.parse(JSON.stringify(s.data()||{})));if(v&&(v.upd||0)>=(st.upd||0)){st=v;st.sheets=st.sheets||{};st.edits=st.edits||{};st.alias=st.alias||{};st.hours=st.hours||{};if(!Array.isArray(st.types)||!st.types.length)st.types=JSON.parse(JSON.stringify(DEF));try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}render();}else if(st.upd)save();}
     else if(st.upd)save();
   }catch(e){docRef=null;}
 })();

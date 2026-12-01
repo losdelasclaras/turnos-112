@@ -58,4 +58,62 @@ function parseSheet(items){
   }
   return {month,year,nDays:cols.length,people};
 }
-if(typeof module!=='undefined')module.exports={parseSheet};
+
+// Cartelera anual personal (SAP "PRENOMINA"): una fila por mes, columnas 01..31, leyenda de códigos y horas
+function parseSap(items){
+  const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+  const norm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim();
+  const toks=[];
+  for(const it of items){const s=it.s;if(!s.trim())continue;const per=it.w/Math.max(1,s.length);const re=/\S+/g;let m;
+    while((m=re.exec(s)))toks.push({s:m[0],x:it.x+m.index*per,w:m[0].length*per,y:it.y});}
+  const rows=[];
+  for(const t of [...toks].sort((a,b)=>a.y-b.y)){const r=rows.find(r=>Math.abs(r.y-t.y)<3);if(r)r.t.push(t);else rows.push({y:t.y,t:[t]});}
+  rows.forEach(r=>r.t.sort((a,b)=>a.x-b.x));
+  const head=rows.find(r=>r.t.some(t=>t.s==='MES/DIA'));
+  if(!head)return null;
+  const cols=head.t.filter(t=>/^\d\d$/.test(t.s)).map(t=>({d:+t.s,c:t.x+t.w/2})).filter((c,i)=>c.d===i+1);
+  if(cols.length<28)throw new Error('No encuentro los días 01…31 en la cartelera anual.');
+  const step=(cols[cols.length-1].c-cols[0].c)/(cols.length-1);
+  const left=cols[0].c-step*0.6,right=cols[cols.length-1].c+step*0.6;
+  // nombre y año
+  let name='',year=null;
+  const pr=rows.find(r=>r.t.some(t=>/^Personal:?$/.test(t.s)));
+  if(pr){const i=pr.t.findIndex(t=>/^Personal:?$/.test(t.s));const rest=pr.t.slice(i+1);const di=rest.findIndex(t=>t.s==='DEL');
+    name=rest.slice(0,di<0?rest.length:di).filter(t=>!/^\d+$/.test(t.s)).map(t=>t.s).join(' ').trim();
+    if(di>=0&&rest[di+1]){const m=rest[di+1].s.match(/(\d{4})$/);if(m)year=+m[1];}}
+  const months=[];
+  for(const r of rows){
+    if(r.y<=head.y)continue;
+    const lab=r.t.filter(t=>t.x+t.w<left).map(t=>norm(t.s)).join('');
+    const mi=MESES.indexOf(lab);if(mi<0)continue;
+    const days={};let hours=null;
+    for(const t of r.t){
+      const cx=t.x+t.w/2;
+      if(cx>right){if(/^\d{1,3}(\.\d{3})*,\d+$/.test(t.s))hours=t.s;continue;}
+      if(t.x+t.w<left)continue;
+      let best=null,bd=1e9;for(const c of cols){const d=Math.abs(c.c-cx);if(d<bd){bd=d;best=c;}}
+      if(!best||bd>step*0.5)continue;
+      const code=t.s.toUpperCase();
+      if(code==='D')continue; // D = libre
+      days[best.d]=code;
+    }
+    months.push({month:mi,days,hours});
+  }
+  // leyenda: código, horas, descripción
+  const legend=[];
+  const lh=rows.find(r=>r.t[0]&&r.t[0].s==='TIPO');
+  if(lh){
+    const descX=(lh.t.find(t=>t.s==='DESCRIPCION')||{x:80}).x;const nX=(lh.t.find(t=>t.s==='Nº')||{x:240}).x;
+    for(const r of rows){
+      if(r.y<=lh.y)continue;
+      const tt=r.t.filter(t=>t.x<nX-4);if(!tt.length||tt[0].x>descX-30)continue;
+      const c=tt[0].s.toUpperCase();if(!/^[A-Z0-9#]{1,4}$/.test(c))continue;
+      let h=null;const rest=tt.slice(1);
+      if(rest[0]&&/^(\d+,\d+|-)$/.test(rest[0].s)){if(rest[0].s!=='-')h=parseFloat(rest[0].s.replace(',','.'));rest.shift();}
+      const l=rest.map(t=>t.s).join(' ').trim();
+      if(l)legend.push({c,h,l});
+    }
+  }
+  return {kind:'sap',name,year,months,legend};
+}
+if(typeof module!=='undefined')module.exports={parseSheet,parseSap};

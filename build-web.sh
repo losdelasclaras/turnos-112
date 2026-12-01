@@ -3,7 +3,7 @@
 # a partir de web/src.html + web/parse.js
 python3 - <<'PY'
 s=open('web/src.html').read()
-p=open('web/parse.js').read().replace("if(typeof module!=='undefined')module.exports={parseSheet};","")
+import re; p=re.sub(r"if\(typeof module.*\n?","",open('web/parse.js').read())
 html=s.replace('/*PARSE*/',p)
 cdn='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'
 open('index.html','w').write(html.replace(cdn,'vendor/'))
