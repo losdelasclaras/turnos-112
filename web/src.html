@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mis turnos 112</title>
+<meta name="theme-color" content="#ffc000">
+<meta name="description" content="Pasa la hoja mensual del cuadrante a tu calendario de turnos: mañanas, tardes y noches.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mis turnos">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -114,6 +122,7 @@ main{padding-block:16px 48px}
 .swatches label{position:relative;width:34px;height:34px;border-radius:50%;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);cursor:pointer}
 .swatches input[type=color]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .add{width:100%;border:2px dashed var(--line)!important;background:none!important}
+.steps{margin:0 0 14px;padding-left:22px}.steps li{margin:6px 0}
 .toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;transition:.25s;z-index:10;max-width:92vw;display:flex;gap:12px;align-items:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast button{min-height:34px;padding:0 10px;color:var(--amber)}
@@ -127,6 +136,7 @@ main{padding-block:16px 48px}
   <div><h1>Mis turnos</h1><div class="who" id="who">Sube la hoja mensual del cuadrante para empezar</div></div>
   <div class="hdr-actions">
     <label class="btn" id="upBtn">Subir hoja del mes<input type="file" id="file" accept="application/pdf,.pdf" multiple></label>
+    <button class="btn ghost" id="instBtn" hidden>Instalar</button>
     <button class="btn ghost" id="meBtn" hidden>Cambiar persona</button>
   </div>
 </div></header>
@@ -379,6 +389,40 @@ const em=$('empty');
 ['dragover','dragenter'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();em.classList.add('drag');}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();em.classList.remove('drag');}));
 document.addEventListener('drop',e=>onFiles([...(e.dataTransfer?.files||[])].filter(f=>/pdf$/i.test(f.name)||f.type==='application/pdf')));
+
+
+/* ---- App instalable (como Andariega) ---- */
+let instEv=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const onPages=/github\.io$/.test(location.hostname)||location.hostname==='localhost';
+if(onPages&&isIOS&&!standalone())$('instBtn').hidden=false;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!standalone())$('instBtn').hidden=false;});
+window.addEventListener('appinstalled',()=>{$('instBtn').hidden=true;instEv=null;toast('App instalada. Ya la tienes en el móvil.');});
+$('instBtn').addEventListener('click',async()=>{
+  if(instEv){instEv.prompt();try{await instEv.userChoice;}catch(e){}instEv=null;$('instBtn').hidden=true;return;}
+  if(isIOS)openSheet('<h2>Instalar en iPhone</h2><ol class="steps"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li></ol><p>Tendrás el icono de Mis turnos como cualquier otra app y funcionará sin conexión.</p><div class="row"><button class="pri" data-act="close">Entendido</button></div>');
+  else openSheet('<h2>Instalar la app</h2><ol class="steps"><li>Abre esta página en <b>Chrome</b>.</li><li>Toca el menú <b>⋮</b> (arriba a la derecha).</li><li>Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</li></ol><div class="row"><button class="pri" data-act="close">Entendido</button></div>');
+});
+if(onPages&&'serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.addEventListener('message',e=>{
+    if(e.data&&e.data.t==='turnos-nueva'){$('toast').innerHTML='<span>Hay una versión nueva de la app</span><button data-act="reload">Actualizar</button>';$('toast').classList.add('on');clearTimeout(toast.h);}
+  });
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
+/* PDF compartido desde WhatsApp, correo… (Android: Compartir › Mis turnos) */
+(async()=>{
+  if(!/[?&]recibido=1/.test(location.search)||!('caches' in window))return;
+  history.replaceState(null,'',location.pathname);
+  try{const c=await caches.open('turnos-share');const r=await c.match('recibido');if(!r)return;
+    const list=await r.json();await c.delete('recibido');
+    const files=list.map(x=>{const bin=atob(x.b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new File([u],x.n||'hoja.pdf',{type:'application/pdf'});});
+    const go=()=>window.pdfjsLib?onFiles(files):setTimeout(go,200);go();
+  }catch(e){toast('No se pudo abrir el PDF compartido');}
+})();
+/* Abrir un PDF con la app instalada (escritorio/Android) */
+if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(!p.files||!p.files.length)return;const fs=[];for(const h of p.files)fs.push(await h.getFile());const go=()=>window.pdfjsLib?onFiles(fs):setTimeout(go,200);go();});
 
 window.importShared=(name,b64)=>{
   try{const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
