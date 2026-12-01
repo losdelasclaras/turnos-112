@@ -1,0 +1,61 @@
+function parseSheet(items){
+  // items: [{s,x,y,w}] y grows downward
+  const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+  const norm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim();
+  // split multi-token items into tokens with estimated x
+  const toks=[];
+  for(const it of items){
+    const s=it.s; if(!s.trim()) continue;
+    const per=it.w/Math.max(1,s.length);
+    const re=/\S+/g;let m;
+    while((m=re.exec(s))){toks.push({s:m[0],x:it.x+m.index*per,w:m[0].length*per,y:it.y});}
+  }
+  // rows by y
+  const rows=[];
+  for(const t of [...toks].sort((a,b)=>a.y-b.y)){
+    const r=rows.find(r=>Math.abs(r.y-t.y)<2.5);
+    if(r)r.t.push(t);else rows.push({y:t.y,t:[t]});
+  }
+  rows.forEach(r=>r.t.sort((a,b)=>a.x-b.x));
+  // month / year
+  let month=-1,year=null;
+  const all=toks.map(t=>norm(t.s));
+  for(const a of all){const i=MESES.indexOf(a.replace(/[^A-Z]/g,''));if(i>=0&&month<0)month=i;}
+  for(const a of all){if(/^20\d\d$/.test(a)){year=+a;break;}}
+  const m2=all.join(' ').match(/(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s*(20\d\d)/);
+  if(m2){month=MESES.indexOf(m2[1]);year=+m2[2];}
+  // day row: numeric tokens forming exactly 1..N in x order
+  let dayRow=null;
+  for(const r of rows){
+    const nums=r.t.filter(t=>/^\d{1,2}$/.test(t.s));
+    if(nums.length<28)continue;
+    if(nums.every((t,i)=>+t.s===i+1)){dayRow={y:r.y,cols:nums.map(t=>({d:+t.s,c:t.x+t.w/2}))};break;}
+  }
+  if(!dayRow) throw new Error('No encuentro la fila de días (1, 2, 3…) en el documento.');
+  const cols=dayRow.cols;
+  const step=(cols[cols.length-1].c-cols[0].c)/(cols.length-1);
+  const left=cols[0].c-step*0.75;
+  const SKIP=/^(OPERADOR|MANANA|TARDE|NOCHE|TOTAL)/;
+  const people=[];
+  for(const r of rows){
+    if(r.y<=dayRow.y+1)continue;
+    const nameT=r.t.filter(t=>t.x+t.w<left+1);
+    if(!nameT.length)continue;
+    const name=nameT.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();
+    if(!/[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}/.test(name)||SKIP.test(norm(name)))continue;
+    const days={};
+    for(const t of r.t){
+      if(t.x+t.w<left+1)continue;
+      const cx=t.x+t.w/2;
+      let best=null,bd=1e9;
+      for(const c of cols){const d=Math.abs(c.c-cx);if(d<bd){bd=d;best=c;}}
+      if(!best||bd>step*0.5)continue;
+      const code=t.s.toUpperCase().replace(/[^A-ZÑ]/g,'');
+      if(!code)continue;
+      days[best.d]=code;
+    }
+    people.push({name,days});
+  }
+  return {month,year,nDays:cols.length,people};
+}
+if(typeof module!=='undefined')module.exports={parseSheet};

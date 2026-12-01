@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+def vc = Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+
+android {
+    namespace 'es.losdelasclaras.turnos'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'es.losdelasclaras.turnos'
+        minSdk 26
+        targetSdk 34
+        versionCode vc
+        versionName "1.${vc}"
+    }
+
+    signingConfigs {
+        rel {
+            storeFile file('turnos.keystore')
+            storePassword 'turnos112'
+            keyAlias 'turnos'
+            keyPassword 'turnos112'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.rel
+        }
+        debug {
+            signingConfig signingConfigs.rel
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
