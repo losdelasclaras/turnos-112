@@ -29,7 +29,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600;background:none}
 button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid #14b5e8;outline-offset:2px}
-.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+.wrap{max-width:1500px;margin:0 auto;padding:0 max(2.5vw,12px)}
 header{background:var(--amber);color:var(--amberi)}
 header .wrap{display:flex;gap:10px;align-items:center;justify-content:space-between;padding-block:8px;padding-top:max(8px,env(safe-area-inset-top))}
 header .ttl{min-width:0}
@@ -47,30 +47,31 @@ h1{font:700 22px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0}
 .instbar .go{background:var(--amber);color:var(--amberi);min-height:40px}
 .instbar .x{color:var(--bg);min-height:40px;width:40px;padding:0;font-size:18px;opacity:.8}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
-main{padding-block:16px 48px}
-.pal{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;margin-bottom:6px;border-bottom:1px solid var(--line)}
-.pal-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:14px;color:var(--mute);font-weight:600}
+main{padding-block:4px 48px}
+.pal{position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.pal-top{display:none}
 .pal-top .acts{display:flex;gap:4px}
 .pal-top button{min-height:36px;padding:0 10px;font-size:14px;color:var(--ink);border:1px solid var(--line);background:var(--card)}
-.pens{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 6px;scrollbar-width:thin}
-.pen{flex:none;display:flex;align-items:center;gap:8px;padding:0 14px 0 6px;border:2px solid transparent;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
-.pen .sw{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font:700 17px/1 "Barlow Condensed",sans-serif}
+.pens{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin;align-items:center}
+.pen{flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px 0 4px;font-size:14px;border:2px solid transparent;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.pen .sw{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font:700 15px/1 "Barlow Condensed",sans-serif}
 .pen.on{border-color:var(--ink);box-shadow:none}
 .pen .nm{font-weight:600;white-space:nowrap}
+.pen.tool{padding:0 10px;font-weight:600;color:var(--mute)}.pen.tool[hidden]{display:none}
 .pen.clear .sw{background:var(--bg);border:2px dashed var(--mute);color:var(--mute)}
-.hint{font-size:14px;color:var(--mute);margin:2px 0 0;min-height:21px}
+.hint{font-size:14px;color:var(--mute);margin:2px 0 0}.hint:empty{display:none}
 .hint b{color:var(--ink)}
-.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
 .bar h2{font:700 clamp(24px,3.4vw,32px)/1.1 "Barlow Condensed",sans-serif;margin:0}
 .nav{display:flex;gap:6px}
 .nav button{background:var(--card);border:1px solid var(--line);width:44px;padding:0;font-size:20px}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .dow{font-size:13px;font-weight:600;color:var(--mute);text-align:center;padding-bottom:2px}
-.day{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:clamp(64px,10vw,96px);padding:6px 8px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-weight:500;transition:transform .12s}
+.day{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:max(64px,calc((100dvh - 240px) / 6));padding:6px 8px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-weight:500;transition:transform .12s}
 .day:active{transform:scale(.96)}
 .day.out{visibility:hidden}
-.day .n{font-size:14px;opacity:.75}
-.day .s{font:700 clamp(20px,3.4vw,32px)/1 "Barlow Condensed",sans-serif;align-self:flex-end;overflow-wrap:anywhere}
+.day .n{font-size:clamp(13px,1.6dvh,17px);opacity:.75}
+.day .s{font:700 clamp(22px,min(4vw,5.5dvh),52px)/1 "Barlow Condensed",sans-serif;align-self:flex-end;overflow-wrap:anywhere}
 .day .lab{font-size:12px;font-weight:600;align-self:flex-end;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .day.has{border-color:transparent}
 .day.today{box-shadow:0 0 0 3px var(--ink)}
@@ -213,7 +214,7 @@ main{padding-block:16px 48px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast button{pointer-events:auto;min-height:34px;padding:0 10px;color:var(--amber)}
 .sel2{display:flex;gap:8px;margin-bottom:12px}.sel2 select{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
-@media(max-width:600px){.hdr-actions .btn{padding:0 10px;font-size:14px}.grid{gap:4px}.day{padding:4px 5px;border-radius:9px}.day .lab{display:none}.day .n{font-size:12px}.pen{padding-right:10px}.pen .nm{font-size:14px}}
+@media(max-width:600px){.bar h2{font-size:22px;white-space:nowrap}.bar .nav button{min-height:38px}#shareM{padding:0 8px!important;font-size:14px!important}.hdr-actions .btn{padding:0 10px;font-size:14px}.grid{gap:4px}.day{padding:4px 5px;border-radius:9px}.day .lab{display:none}.day .n{font-size:12px}.pen{padding-right:10px}.pen .nm{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.toast,.day{transition:none}}
 </style>
 </head>
@@ -231,9 +232,9 @@ main{padding-block:16px 48px}
     <p>Sube tu <b>cartelera anual</b> (el PDF personal de SAP con todo el año) o la <b>hoja del mes</b> del cuadrante. Tus mañanas, tardes, noches, vacaciones y demás quedan en tu calendario.</p>
     <label class="btn">Elegir PDF<input type="file" id="file2" accept="application/pdf,.pdf" multiple></label>
   </section>
-  <section class="next" id="nxt" hidden></section>
+  <section class="next" id="nxt" hidden style="display:none"></section>
   <section class="pal" id="pal">
-    <div class="pal-top"><span>Paleta de turnos</span><span class="acts"><button id="undo" hidden>Deshacer</button><button id="colors">Colores y tipos</button></span></div>
+    
     <div class="pens" id="pens"></div>
     <p class="hint" id="hint"></p>
   </section>
@@ -476,11 +477,10 @@ function render(){
   const vn=viewName();
   $('who').innerHTML=vn?(isMe()?esc(vn):'<button data-act="backme" class="backme">← Mis turnos</button> Viendo a <b>'+esc(vn)+'</b>'):'Sube la hoja para empezar';
   $('meBtn').hidden=!has;
-  $('pens').innerHTML=st.types.map(t=>'<button class="pen'+(brush===t.c?' on':'')+'" data-brush="'+esc(t.c)+'" aria-pressed="'+(brush===t.c)+'"><span class="sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(t.c)+'</span><span class="nm">'+esc(t.l)+'</span></button>').join('')+'<button class="pen clear'+(brush===''?' on':'')+'" data-brush="" aria-pressed="'+(brush==='')+'"><span class="sw">✕</span><span class="nm">Libre</span></button>';
+  $('pens').innerHTML='<button class="pen tool" id="undo"'+(undoStack.length?'':' hidden')+'>Deshacer</button><button class="pen tool" id="colors">Colores</button>'+st.types.map(t=>'<button class="pen'+(brush===t.c?' on':'')+'" data-brush="'+esc(t.c)+'" aria-pressed="'+(brush===t.c)+'"><span class="sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(t.c)+'</span><span class="nm">'+esc(t.l)+'</span></button>').join('')+'<button class="pen clear'+(brush===''?' on':'')+'" data-brush="" aria-pressed="'+(brush==='')+'"><span class="sw">✕</span><span class="nm">Libre</span></button>';
   const bt=brush===null?null:(brush===''?{l:'Libre'}:T(brush));
-  $('hint').innerHTML=bt?'Pintando <b>'+esc(bt.l)+'</b>'+brushInfo()+'. <button data-act="stopbrush" style="min-height:30px;padding:0 6px;font-size:14px;text-decoration:underline">Terminar</button>':'Elige un turno de la paleta y toca días para cambiarlos, o toca un día para ver opciones.';
+  $('hint').innerHTML=bt?'Pintando <b>'+esc(bt.l)+'</b>'+brushInfo()+'. <button data-act="stopbrush" style="min-height:30px;padding:0 6px;font-size:14px;text-decoration:underline">Terminar</button>':'';
   document.body.classList.toggle('painting',brush!==null);
-  $('undo').hidden=!undoStack.length;
   $('mTitle').textContent=MES[curM]+' '+curY;
   $('dows').innerHTML=['L','M','X','J','V','S','D'].map(d=>'<div class="dow">'+d+'</div>').join('');
   const first=new Date(curY,curM,1),nd=new Date(curY,curM+1,0).getDate();
@@ -555,6 +555,7 @@ function festKind(y,m,d,c){
 const atTime=(dt,hhmm)=>{const [h,m]=String(hhmm||'').split(':').map(Number);const r=new Date(dt);r.setHours(h||0,m||0,0,0);return r;};
 function shiftSpan(dt,c){const t=T(c);if(!t||!t.ini||!t.fin)return null;const a=atTime(dt,t.ini);let b=atTime(dt,t.fin);if(b<=a)b.setDate(b.getDate()+1);return [a,b];}
 function renderNext(){
+  return;
   const el=$('nxt');const name=viewName();
   if(!name){el.hidden=true;return;}
   const n=new Date();let found=null;
