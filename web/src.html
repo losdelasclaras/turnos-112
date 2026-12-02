@@ -474,7 +474,9 @@ function hoursOf(c,orig,y,m,d){
 // Festivos oficiales de Asturias + locales de Oviedo + 24 y 31 de diciembre (como los marca SAP)
 const FEST_DEF={
  2026:{'01-01':'Año Nuevo','01-06':'Reyes','04-02':'Jueves Santo','04-03':'Viernes Santo','05-01':'Fiesta del Trabajo','05-26':'Martes de Campo (Oviedo)','08-15':'Asunción','09-08':'Día de Asturias','09-21':'San Mateo (Oviedo)','10-12':'Fiesta Nacional','11-02':'Todos los Santos (trasladado)','12-07':'Constitución (trasladado)','12-08':'Inmaculada','12-24':'Nochebuena','12-25':'Navidad','12-31':'Nochevieja'},
- 2027:{'01-01':'Año Nuevo','01-06':'Reyes','03-25':'Jueves Santo','03-26':'Viernes Santo','05-01':'Fiesta del Trabajo','05-18':'Martes de Campo (Oviedo)','08-16':'Asunción (trasladado)','09-08':'Día de Asturias','09-21':'San Mateo (Oviedo)','10-12':'Fiesta Nacional','11-01':'Todos los Santos','12-06':'Constitución','12-08':'Inmaculada','12-24':'Nochebuena','12-25':'Navidad','12-31':'Nochevieja'}
+ 2027:{'01-01':'Año Nuevo','01-06':'Reyes','03-25':'Jueves Santo','03-26':'Viernes Santo','05-01':'Fiesta del Trabajo','05-18':'Martes de Campo (Oviedo)','08-16':'Asunción (trasladado)','09-08':'Día de Asturias','09-21':'San Mateo (Oviedo)','10-12':'Fiesta Nacional','11-01':'Todos los Santos','12-06':'Constitución','12-08':'Inmaculada','12-24':'Nochebuena','12-25':'Navidad','12-31':'Nochevieja'},
+ // 2028 provisional (aún sin BOPA): fechas fijas, Semana Santa (Pascua 16 abr) y Martes de Campo (martes tras Pentecostés, 4 jun)
+ 2028:{'01-01':'Año Nuevo','01-06':'Reyes','04-13':'Jueves Santo','04-14':'Viernes Santo','05-01':'Fiesta del Trabajo','06-06':'Martes de Campo (Oviedo)','08-15':'Asunción','09-08':'Día de Asturias','09-21':'San Mateo (Oviedo)','10-12':'Fiesta Nacional','11-01':'Todos los Santos','12-06':'Constitución','12-08':'Inmaculada','12-24':'Nochebuena','12-25':'Navidad','12-31':'Nochevieja'}
 };
 const festName=(y,m,d)=>(FEST_DEF[y]||{})[String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0')]||'';
 const isFest=(y,m,d)=>{const k=key(y,m);if(((st.festOff||{})[k]||{})[d])return false;return !!(st.fest[k]||{})[d]||!!festName(y,m,d);};
