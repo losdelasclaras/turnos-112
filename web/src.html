@@ -475,12 +475,16 @@ const isFest=(y,m,d)=>{const k=key(y,m);if(((st.festOff||{})[k]||{})[d])return f
 const isSunFest=(y,m,d)=>new Date(y,m,d).getDay()===0||isFest(y,m,d);
 // Turno festivo: mañana o tarde en domingo/festivo; noche que empieza en sábado o en víspera de festivo
 const PAYDEF={N:46.8,F:56.14,NF:81.6};
+// Festivos que se pagan doble: 25 dic, 1 ene, 6 ene, 8 sep (de día ese día; de noche, la víspera)
+const DBL=['12-25','01-01','01-06','09-08'];
+const isDbl=(m,d)=>DBL.includes(String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'));
 const payR=()=>({...PAYDEF,...(st.pay||{})});
 const eur=n=>(Math.round(n*100)/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 // Plus de un turno: noche normal, turno de día en domingo/festivo, o noche festiva (sábado o víspera de festivo). La noche festiva no suma además la normal.
 function payOf(y,m,d,c){
   if(!c||!working(c))return null;const r=payR();const fk=festKind(y,m,d,c);
-  if(c==='N')return fk==='n'?['NF',r.NF]:['N',r.N];
+  if(c==='N'){const nx=new Date(y,m,d+1);if(isDbl(nx.getMonth(),nx.getDate()))return ['NF2',2*r.NF];return fk==='n'?['NF',r.NF]:['N',r.N];}
+  if(isDbl(m,d))return ['F2',2*r.F];
   if(fk==='d')return ['F',r.F];
   return null;
 }
@@ -490,7 +494,7 @@ function payPanel(){
     f('payN','Noche normal',r.N,'de domingo a viernes, si el día siguiente no es festivo')+
     f('payF','Festivo',r.F,'mañana o tarde en domingo o festivo')+
     f('payNF','Noche festiva',r.NF,'la del sábado y la de la víspera de un festivo; se cobra esta, no la normal')+
-    '<div class="row"><button data-act="payReset">Valores de la nómina</button><button data-act="close">Cancelar</button><button class="pri" data-act="paySave">Guardar</button></div>');
+    '<p class="note">El 25 de diciembre, el 1 y el 6 de enero y el 8 de septiembre se pagan doble: el turno de día de ese día y la noche de la víspera.</p><div class="row"><button data-act="payReset">Valores de la nómina</button><button data-act="close">Cancelar</button><button class="pri" data-act="paySave">Guardar</button></div>');
 }
 
 function festKind(y,m,d,c){
@@ -527,7 +531,7 @@ function renderSum(){
   const el=$('sum');const name=viewName();const y=curY;const p=norm(name||'');
   if(!name){el.innerHTML='';return;}
   const per=[];let any=false;const cnt={};let wk=0,nights=0,streak=0,best=0,freeWE=0,fests=0,festW=0,sunW=0,fN=0,fD=0;
-  let sapTot=0,sapAny=false,calcTot=0,vacTot=0;const pc={N:0,F:0,NF:0};let payT=0;
+  let sapTot=0,sapAny=false,calcTot=0,vacTot=0;const pc={N:0,F:0,NF:0,F2:0,NF2:0};let payT=0;
   for(let m=0;m<12;m++){
     const k=key(y,m),mo=monthOf(name,k);if(mo.has)any=true;
     const nd=new Date(y,m+1,0).getDate();const hb={};let calc=0,pay=0;
@@ -573,7 +577,7 @@ function renderSum(){
     +'<p class="note">Turnos con sus horas (noche '+fmtN((T('N')||{}).h||0)+' h). Una vacación o un LD quita las horas de ese turno; antigüedad y adicionales cuentan 7 h (sobre una mañana o tarde no quitan nada, sobre una noche quitan 5,6).</p></div>';
   const r_=payR();const mxp=Math.max(1,...per.map(x=>x.pay));
   if(payT)b+='<div class="bars"><div class="t">Pluses de noches y festivos · '+eur(payT)+'</div>'+per.map(x=>'<div class="br"><span class="l">'+MES[x.m].slice(0,3)+'</span><span class="b"><i style="width:'+(x.pay/mxp*100).toFixed(2)+'%;background:var(--amberi)"></i></span><span class="n" style="min-width:5.5em">'+(x.has||x.pay?eur(x.pay):'—')+'</span></div>').join('')
-    +'<div class="disp" style="margin-top:10px"><div class="r"><span>Noches normales · '+pc.N+' × '+eur(r_.N)+'</span><b>'+eur(pc.N*r_.N)+'</b></div><div class="r"><span>Festivos de día · '+pc.F+' × '+eur(r_.F)+'</span><b>'+eur(pc.F*r_.F)+'</b></div><div class="r"><span>Noches festivas · '+pc.NF+' × '+eur(r_.NF)+'</span><b>'+eur(pc.NF*r_.NF)+'</b></div></div>'
+    +'<div class="disp" style="margin-top:10px"><div class="r"><span>Noches normales · '+pc.N+' × '+eur(r_.N)+'</span><b>'+eur(pc.N*r_.N)+'</b></div><div class="r"><span>Festivos de día · '+pc.F+' × '+eur(r_.F)+'</span><b>'+eur(pc.F*r_.F)+'</b></div><div class="r"><span>Noches festivas · '+pc.NF+' × '+eur(r_.NF)+'</span><b>'+eur(pc.NF*r_.NF)+'</b></div>'+(pc.F2?'<div class="r"><span>Festivos dobles (25 dic, 1 y 6 ene, 8 sep) · '+pc.F2+' × '+eur(2*r_.F)+'</span><b>'+eur(pc.F2*2*r_.F)+'</b></div>':'')+(pc.NF2?'<div class="r"><span>Noches festivas dobles (24 y 31 dic, 5 ene, 7 sep) · '+pc.NF2+' × '+eur(2*r_.NF)+'</span><b>'+eur(pc.NF2*2*r_.NF)+'</b></div>':'')+'</div>'
     +'<p class="note">Por los turnos hechos en cada mes (en la nómina pueden aparecer un mes después). Importes brutos. <button class="lnk" data-act="payEdit">Cambiar importes</button></p></div>';
   const others=st.types.filter(t=>!['M','T','N'].includes(t.c)&&cnt[t.c]).map(t=>'<span class="chip"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+' <b>'+cnt[t.c]+'</b></span>').join('');
   let d='';
