@@ -115,7 +115,9 @@ main{padding-block:4px 48px}
 .next .tx{min-width:0}.next .k{font-size:13px;color:var(--mute);font-weight:600}.next .v{font-weight:700;font-size:17px;line-height:1.25}.next .w{font-size:14px;color:var(--mute)}
 .sum{margin-top:28px}
 .bkfirst{margin-top:16px;font-size:15px}.lnkl{text-decoration:underline;cursor:pointer;font-weight:600}
-.bk p{margin:4px 0 10px;color:var(--mut,#666)}.bk .row{justify-content:flex-start}.bk .row label.btn{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.bk .old{color:#b45309}.bk .lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
+.fld{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}.fld span{display:flex;flex-direction:column;font-weight:600}.fld small{font-weight:400;color:var(--mute);font-size:13px}.fld input{width:7em;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 10px;font-size:16px;text-align:right;background:var(--bg);color:var(--ink)}
+.bk p{margin:4px 0 10px;color:var(--mut,#666)}.bk .row{justify-content:flex-start}.bk .row label.btn{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.bk .old{color:#b45309}.lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}.pchip{cursor:pointer;font:inherit;color:inherit}
+.bk .lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
 .sum h3{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
 .sum .lead{color:var(--mute);margin:0 0 14px;font-size:15px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
@@ -553,23 +555,24 @@ function render(){
   $('mTitle').textContent=MES[curM]+' '+curY;
   $('dows').innerHTML=['L','M','X','J','V','S','D'].map(d=>'<div class="dow">'+d+'</div>').join('');
   const first=new Date(curY,curM,1),nd=new Date(curY,curM+1,0).getDate();
-  const off=(first.getDay()+6)%7;const k=key(curY,curM);const mo=monthOf(vn,k);const fcnt={};
+  const off=(first.getDay()+6)%7;const k=key(curY,curM);const mo=monthOf(vn,k);const fcnt={};let payM=0;
   let h='';for(let i=0;i<off;i++)h+='<div class="day out"></div>';
   const cnt={};
   for(let d=1;d<=nd;d++){
     const c=mo.days[d]||'';if(c)cnt[c]=(cnt[c]||0)+1;const t=T(c);
     const today=d===now.getDate()&&curM===now.getMonth()&&curY===now.getFullYear();
-    const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);const fk=festKind(curY,curM,d,c);if(fk)(fcnt[fk]=(fcnt[fk]||0)+1);const ds_=k+'-'+String(d).padStart(2,'0');const swo=swapsOf().find(s=>s.date===ds_||s.back===ds_);const sw=!!swo;const swn=swo&&swo.with?cap(String(swo.with).toLowerCase().split(/\s+/)[0]):'';
+    const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);const fk=festKind(curY,curM,d,c);if(fk)(fcnt[fk]=(fcnt[fk]||0)+1);{const pv=payOf(curY,curM,d,c);if(pv)payM+=pv[1];}const ds_=k+'-'+String(d).padStart(2,'0');const swo=swapsOf().find(s=>s.date===ds_||s.back===ds_);const sw=!!swo;const swn=swo&&swo.with?cap(String(swo.with).toLowerCase().split(/\s+/)[0]):'';
     h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'">'+(swn?'<span class="swn">⇄'+esc(swn)+'</span>':'')+(()=>{const nl=notesOf(curY,curM,d);return nl.length?'<span class="nt" title="'+esc(nl.map(x=>(x.t?x.t+' ':'')+x.txt).join(' · '))+'">'+esc(nl[0].txt)+(nl.length>1?' +'+(nl.length-1):'')+'</span>':'';})()+'<span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(sw&&!swn?' <span class="sb" title="Cambio">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
   }
   $('days').innerHTML=h;
+  const pChip=payM?'<button class="chip pchip" data-act="payEdit">Pluses del mes <b>'+eur(payM)+'</b></button>':'';
   const list=st.types.filter(t=>cnt[t.c]).map(t=>[t.l,cnt[t.c],hex(t.col)]);
   for(const c in cnt)if(!T(c))list.push([c,cnt[c],'var(--o)']);
   const shifts=['M','T','N'].reduce((a,c)=>a+(cnt[c]||0),0);
   const fChip=(fcnt.n||fcnt.d)?'<span class="chip">Turnos festivos <b>'+((fcnt.n||0)+(fcnt.d||0))+'</b><small style="color:var(--mute);font-weight:500">'+(fcnt.n||0)+' noches · '+(fcnt.d||0)+' días</small></span>':'';
   const sapH=(st.hours[norm(vn||'')]||{})[k];let calcH=0;for(const d in mo.days)calcH+=hoursOf(mo.days[d],mo.orig[d]);
   const hChip=calcH||sapH?'<span class="chip">Horas del mes <b>'+fmtN(calcH)+'</b>'+(sapH?'<small style="color:var(--mute);font-weight:500">SAP: '+esc(sapH)+'</small>':'')+'</span>':'';
-  $('tot').innerHTML=mo.has?list.map(([l,v,col])=>'<span class="chip"><i class="dot" style="background:'+col+'"></i>'+esc(l)+' <b>'+v+'</b></span>').join('')+'<span class="chip">Mañanas + tardes + noches <b>'+shifts+'</b></span>'+hChip+fChip:'<span class="src">Sin hoja para '+MES[curM]+'. Súbela o pinta los días con la paleta.</span>';
+  $('tot').innerHTML=mo.has?list.map(([l,v,col])=>'<span class="chip"><i class="dot" style="background:'+col+'"></i>'+esc(l)+' <b>'+v+'</b></span>').join('')+'<span class="chip">Mañanas + tardes + noches <b>'+shifts+'</b></span>'+hChip+fChip+pChip:'<span class="src">Sin hoja para '+MES[curM]+'. Súbela o pinta los días con la paleta.</span>';
   const nEd=Object.keys(mo.ed).length;
   let src='';
   if(mo.sh){src='De '+esc(mo.sh.src||'PDF')+(mo.sh.at?' · '+esc(new Date(mo.sh.at).toLocaleDateString('es-ES')):'');if(!mo.row&&vn)src+=' · '+esc(vn)+' no aparece en esta hoja';}
@@ -615,6 +618,25 @@ const festName=(y,m,d)=>(FEST_DEF[y]||{})[String(m+1).padStart(2,'0')+'-'+String
 const isFest=(y,m,d)=>{const k=key(y,m);if(((st.festOff||{})[k]||{})[d])return false;return !!(st.fest[k]||{})[d]||!!festName(y,m,d);};
 const isSunFest=(y,m,d)=>new Date(y,m,d).getDay()===0||isFest(y,m,d);
 // Turno festivo: mañana o tarde en domingo/festivo; noche que empieza en sábado o en víspera de festivo
+const PAYDEF={N:46.8,F:56.14,NF:81.6};
+const payR=()=>({...PAYDEF,...(st.pay||{})});
+const eur=n=>(Math.round(n*100)/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+// Plus de un turno: noche normal, turno de día en domingo/festivo, o noche festiva (sábado o víspera de festivo). La noche festiva no suma además la normal.
+function payOf(y,m,d,c){
+  if(!c||!working(c))return null;const r=payR();const fk=festKind(y,m,d,c);
+  if(c==='N')return fk==='n'?['NF',r.NF]:['N',r.N];
+  if(fk==='d')return ['F',r.F];
+  return null;
+}
+function payPanel(){
+  const r=payR();const f=(id,l,v,s_)=>'<label class="fld"><span>'+l+'<small>'+s_+'</small></span><input type="number" inputmode="decimal" step="0.01" min="0" id="'+id+'" value="'+v+'"></label>';
+  openSheet('<h2>Importes de pluses</h2><p>Lo que se cobra por cada turno, según la nómina.</p>'+
+    f('payN','Noche normal',r.N,'de domingo a viernes, si el día siguiente no es festivo')+
+    f('payF','Festivo',r.F,'mañana o tarde en domingo o festivo')+
+    f('payNF','Noche festiva',r.NF,'la del sábado y la de la víspera de un festivo; se cobra esta, no la normal')+
+    '<div class="row"><button data-act="payReset">Valores de la nómina</button><button data-act="close">Cancelar</button><button class="pri" data-act="paySave">Guardar</button></div>');
+}
+
 function festKind(y,m,d,c){
   if(!c||!working(c))return '';
   if(c==='N'){const nx=new Date(y,m,d+1);if(new Date(y,m,d).getDay()===6||isFest(nx.getFullYear(),nx.getMonth(),nx.getDate()))return 'n';
@@ -649,10 +671,10 @@ function renderSum(){
   const el=$('sum');const name=viewName();const y=curY;const p=norm(name||'');
   if(!name){el.innerHTML='';return;}
   const per=[];let any=false;const cnt={};let wk=0,nights=0,streak=0,best=0,freeWE=0,fests=0,festW=0,sunW=0,fN=0,fD=0;
-  let sapTot=0,sapAny=false,calcTot=0,vacTot=0;
+  let sapTot=0,sapAny=false,calcTot=0,vacTot=0;const pc={N:0,F:0,NF:0};let payT=0;
   for(let m=0;m<12;m++){
     const k=key(y,m),mo=monthOf(name,k);if(mo.has)any=true;
-    const nd=new Date(y,m+1,0).getDate();const hb={};let calc=0;
+    const nd=new Date(y,m+1,0).getDate();const hb={};let calc=0,pay=0;
     for(let d=1;d<=nd;d++){
       const c=mo.days[d]||'';const dt=new Date(y,m,d);const wd=dt.getDay();
       if(c){cnt[c]=(cnt[c]||0)+1;vacTot+=vacHoursOf(c,mo.orig[d]);const hv=hoursOf(c,mo.orig[d]);if(hv){calc+=hv;hb[c]=(hb[c]||0)+hv;}}
@@ -660,13 +682,14 @@ function renderSum(){
       if(w&&(wd===0||wd===6))wk++;
       if(isFest(y,m,d)){fests++;if(w)festW++;}
       const fk=festKind(y,m,d,c);if(fk==='n')fN++;else if(fk==='d')fD++;
+      {const pv=payOf(y,m,d,c);if(pv){pc[pv[0]]++;pay+=pv[1];}}
       if(w&&wd===0)sunW++;
       if(c==='N')nights++;
       streak=w?streak+1:0;if(streak>best)best=streak;
       if(wd===0&&mo.has){const sat=codeOn(name,new Date(y,m,d-1));if(!working(sat)&&!w)freeWE++;}
     }
     const sh=(st.hours[p]||{})[k];if(sh){sapAny=true;sapTot+=pNum(sh);}
-    calcTot+=calc;per.push({m,has:mo.has,calc,sap:sh?pNum(sh):null,hb});
+    calcTot+=calc;payT+=pay;per.push({m,has:mo.has,calc,pay,sap:sh?pNum(sh):null,hb});
   }
   if(!any){el.innerHTML='';return;}
   const info=(st.sapInfo[p]||{})[y];
@@ -679,6 +702,7 @@ function renderSum(){
   k+='<div class="kpi"><div class="k">Jornada a realizar</div><div class="v">'+fmtN(jor)+' h</div><div class="s">al año</div></div>';
   k+='<div class="kpi '+(bal>0?'good':bal<0?'warn':'')+'"><div class="k">'+(bal>=0?'Exceso de jornada':'Horas pendientes')+'</div><div class="v">'+(bal>0?'+':'')+fmtN(Math.abs(bal))+' h</div><div class="s">'+(bal>=0?'por encima de la jornada':'te faltan para la jornada')+(exc?' · SAP: '+(exc.v>0?'+':'')+fmtN(exc.v):'')+'</div></div>';
   k+='<div class="kpi"><div class="k">Turnos</div><div class="v">'+shifts+'</div><div class="s">'+(cnt.M||0)+' mañanas · '+(cnt.T||0)+' tardes · '+nights+' noches</div></div>';
+  if(payT)k+='<div class="kpi"><div class="k">Pluses '+y+'</div><div class="v">'+eur(payT)+'</div><div class="s">noches, festivos y noches festivas (brutos)</div></div>';
   k+='<div class="kpi"><div class="k">Fines de semana</div><div class="v">'+wk+' días</div><div class="s">sábados y domingos trabajados · '+freeWE+' findes libres enteros</div></div>';
   k+='<div class="kpi"><div class="k">Turnos festivos</div><div class="v">'+(fN+fD)+'</div><div class="s">'+fN+' noches festivas (sábado o víspera) · '+fD+' días en domingo o festivo</div></div>';
   k+='<div class="kpi"><div class="k">Festivos trabajados</div><div class="v">'+festW+(fests?' de '+fests:'')+'</div><div class="s">'+(fests?'festivos entre semana · '+sunW+' domingos trabajados':'sin festivos marcados (vienen en la cartelera de SAP o márcalos tocando un día)')+'</div></div>';
@@ -691,6 +715,10 @@ function renderSum(){
     return '<div class="br"><span class="l">'+MES[r.m].slice(0,3)+'</span><span class="b">'+segs+'</span><span class="n">'+(r.has?fmtN(tot):'—')+'</span></div>';}).join('')
     +'<div class="legend">'+order.filter(t=>cnt[t.c]).map(t=>'<span><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+(['M','T','N'].includes(t.c)?' ('+fmtN(t.h)+' h)':'')+'</span>').join('')+'</div>'
     +'<p class="note">Turnos con sus horas (noche '+fmtN((T('N')||{}).h||0)+' h). Una vacación o un LD quita las horas de ese turno; antigüedad y adicionales cuentan 7 h (sobre una mañana o tarde no quitan nada, sobre una noche quitan 5,6).</p></div>';
+  const r_=payR();const mxp=Math.max(1,...per.map(x=>x.pay));
+  if(payT)b+='<div class="bars"><div class="t">Pluses de noches y festivos · '+eur(payT)+'</div>'+per.map(x=>'<div class="br"><span class="l">'+MES[x.m].slice(0,3)+'</span><span class="b"><i style="width:'+(x.pay/mxp*100).toFixed(2)+'%;background:var(--amberi)"></i></span><span class="n" style="min-width:5.5em">'+(x.has||x.pay?eur(x.pay):'—')+'</span></div>').join('')
+    +'<div class="disp" style="margin-top:10px"><div class="r"><span>Noches normales · '+pc.N+' × '+eur(r_.N)+'</span><b>'+eur(pc.N*r_.N)+'</b></div><div class="r"><span>Festivos de día · '+pc.F+' × '+eur(r_.F)+'</span><b>'+eur(pc.F*r_.F)+'</b></div><div class="r"><span>Noches festivas · '+pc.NF+' × '+eur(r_.NF)+'</span><b>'+eur(pc.NF*r_.NF)+'</b></div></div>'
+    +'<p class="note">Por los turnos hechos en cada mes (en la nómina pueden aparecer un mes después). Importes brutos. <button class="lnk" data-act="payEdit">Cambiar importes</button></p></div>';
   const others=st.types.filter(t=>!['M','T','N'].includes(t.c)&&cnt[t.c]).map(t=>'<span class="chip"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+' <b>'+cnt[t.c]+'</b></span>').join('');
   let d='';
   if(info&&info.disp.length){
@@ -1087,6 +1115,9 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act||b.id;
   if(a==='close'){pending=[];bkPending=null;closeSheet();}
   else if(a==='bkSave'){bkSave();}
+  else if(a==='payEdit'){payPanel();}
+  else if(a==='payReset'){$('payN').value=PAYDEF.N;$('payF').value=PAYDEF.F;$('payNF').value=PAYDEF.NF;}
+  else if(a==='paySave'){const v=id=>{const x=parseFloat(String($(id).value).replace(',','.'));return isFinite(x)&&x>=0?x:null;};const n=v('payN'),f=v('payF'),nf=v('payNF');if(n==null||f==null||nf==null){toast('Revisa los importes');return;}st.pay={N:n,F:f,NF:nf};save();closeSheet();render();toast('Importes guardados');}
   else if(a==='bkGo'){bkApply();}
   else if(a==='bkUndo'){bkUndo();}
   else if(a==='stopbrush'){brush=null;render();}
