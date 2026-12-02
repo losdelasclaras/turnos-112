@@ -42,7 +42,7 @@ h1{font:700 22px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0}
 .hdr-actions{display:flex;gap:6px;flex:none}
 .hdr-actions .btn{min-height:38px;padding:0 12px;font-size:15px;border-radius:9px}
 .instbar{position:fixed;left:10px;right:10px;bottom:10px;z-index:8;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:520px;margin:0 auto}
-.instbar[hidden]{display:none}
+.instbar[hidden],.btn[hidden]{display:none}
 .instbar span{flex:1;font-weight:600;font-size:15px}
 .instbar .go{background:var(--amber);color:var(--amberi);min-height:40px}
 .instbar .x{color:var(--bg);min-height:40px;width:40px;padding:0;font-size:18px;opacity:.8}
@@ -114,6 +114,8 @@ main{padding-block:4px 48px}
 .next .sw{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font:700 24px/1 "Barlow Condensed",sans-serif;flex:none}
 .next .tx{min-width:0}.next .k{font-size:13px;color:var(--mute);font-weight:600}.next .v{font-weight:700;font-size:17px;line-height:1.25}.next .w{font-size:14px;color:var(--mute)}
 .sum{margin-top:28px}
+.bkfirst{margin-top:16px;font-size:15px}.lnkl{text-decoration:underline;cursor:pointer;font-weight:600}
+.bk p{margin:4px 0 10px;color:var(--mut,#666)}.bk .row{justify-content:flex-start}.bk .row label.btn{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.bk .old{color:#b45309}.bk .lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
 .sum h3{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
 .sum .lead{color:var(--mute);margin:0 0 14px;font-size:15px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
@@ -231,6 +233,7 @@ main{padding-block:4px 48px}
     <h2>Pasa el cuadrante a tu calendario</h2>
     <p>Sube tu <b>cartelera anual</b> (el PDF personal de SAP con todo el año) o la <b>hoja del mes</b> del cuadrante. Tus mañanas, tardes, noches, vacaciones y demás quedan en tu calendario.</p>
     <label class="btn">Elegir PDF<input type="file" id="file2" accept="application/pdf,.pdf" multiple></label>
+    <p class="bkfirst">¿Vienes de otro móvil? <label class="lnkl">Restaurar una copia<input type="file" id="bkFile2" accept=".json,application/json,text/plain"></label></p>
   </section>
   <section class="next" id="nxt" hidden style="display:none"></section>
   <section class="pal" id="pal">
@@ -252,6 +255,12 @@ main{padding-block:4px 48px}
   <section class="year">
     <h3><span id="yTitle"></span><span class="nav"><button id="yprev" aria-label="Año anterior">‹</button><button id="ynext" aria-label="Año siguiente">›</button></span></h3>
     <div class="months" id="months"></div>
+  </section>
+  <section class="sum bk" id="copia" hidden>
+    <h3>Copia de seguridad</h3>
+    <p>Guarda en un archivo tus turnos, cambios, notas y festivos. Con él puedes recuperarlo todo si borras datos o cambias de móvil.</p>
+    <div class="row"><button class="pri" id="bkSave">Guardar copia</button><label class="btn">Restaurar copia<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label></div>
+    <p id="bkInfo"></p>
   </section>
 </main>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
@@ -327,12 +336,72 @@ function allNames(){
   return [...seen.values()];
 }
 
+/* ---------- Copia de seguridad ---------- */
+const BKPREV=KEY+'-antes';
+const fmtDate=t=>{const d=new Date(t);return d.getDate()+' de '+MES[d.getMonth()]+' de '+d.getFullYear();};
+function bkSummary(s){
+  const ks=Object.keys(s.sheets||{}).sort();let ed=0;for(const p in s.edits||{})for(const k in s.edits[p])ed+=Object.keys(s.edits[p][k]).length;
+  let nt=0;for(const d in s.notes||{})nt+=(s.notes[d]||[]).length;
+  const yrs=[...new Set(ks.map(k=>k.slice(0,4)))];
+  return {who:s.me?pretty(s.me):'',months:ks.length,yrs,ed,nt,sw:(s.swaps||[]).length};
+}
+function renderBk(has){
+  const el=$('copia');el.hidden=!has;if(!has)return;
+  let h='';
+  if(st.lastBk){const days=Math.floor((Date.now()-st.lastBk)/864e5);h='Última copia: '+fmtDate(st.lastBk)+'.';if(st.upd-st.lastBk>5000&&days>=30)h='<span class="old">Tu última copia es del '+fmtDate(st.lastBk)+' y has hecho cambios desde entonces. Conviene guardar otra.</span>';}
+  else h='<span class="old">Aún no has guardado ninguna copia.</span>';
+  try{if(localStorage.getItem(BKPREV))h+=' <button class="lnk" id="bkUndo">Volver a como estaba antes de restaurar</button>';}catch(e){}
+  $('bkInfo').innerHTML=h;
+}
+async function bkSave(){
+  st.lastBk=Date.now();save();
+  const d=new Date();const name='mis-turnos-copia-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';
+  const txt=JSON.stringify({app:'misturnos112',copia:1,at:d.toISOString(),data:st});
+  const file=new File([txt],name,{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:'Copia de Mis turnos'});toast('Copia guardada');render();return;}
+    catch(e){if(e&&e.name==='AbortError'){render();return;}}
+  }
+  const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  toast('Copia descargada: '+name);render();
+}
+let bkPending=null;
+async function bkRead(f){
+  let obj;try{obj=JSON.parse(await f.text());}catch(e){toast('Ese archivo no es una copia de Mis turnos');return;}
+  const raw=obj&&obj.app==='misturnos112'?obj.data:obj;
+  const s=migrate(raw);
+  if(!s||!s.sheets){toast('Ese archivo no es una copia de Mis turnos');return;}
+  bkPending=s;const a=bkSummary(s),b=bkSummary(st);
+  const line=x=>'<b>'+(x.who?esc(x.who):'sin nombre')+'</b> · '+x.months+(x.months===1?' mes':' meses')+(x.yrs.length?' ('+x.yrs.join(', ')+')':'')+' · '+x.ed+' días cambiados · '+x.nt+' notas · '+x.sw+' cambios de turno';
+  openSheet('<h2>Restaurar copia</h2>'+(obj.at?'<p>Copia del <b>'+fmtDate(obj.at)+'</b>.</p>':'')+
+    '<p>En la copia: '+line(a)+'</p><p>Ahora en el móvil: '+line(b)+'</p>'+
+    '<p>Lo que hay ahora en el móvil se sustituye por la copia. Si te equivocas, podrás volver atrás desde «Copia de seguridad».</p>'+
+    '<div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="bkGo">Restaurar</button></div>');
+}
+async function bkApply(){
+  if(!bkPending)return;
+  try{localStorage.setItem(BKPREV,JSON.stringify(st));}catch(e){}
+  st=bkPending;bkPending=null;st.lastBk=st.lastBk||Date.now();save();
+  try{await saving;}catch(e){}
+  location.reload();
+}
+async function bkUndo(){
+  let prev;try{prev=JSON.parse(localStorage.getItem(BKPREV)||'null');}catch(e){}
+  if(!prev){toast('No hay nada que deshacer');return;}
+  if(!confirmUndo){confirmUndo=true;toast('Pulsa otra vez para volver a como estaba');setTimeout(()=>confirmUndo=false,4000);return;}
+  st=prev;save();try{localStorage.removeItem(BKPREV);}catch(e){}
+  try{await saving;}catch(e){}
+  location.reload();
+}
+let confirmUndo=false;
+
 function render(){
   const has=Object.keys(st.sheets).length>0||Object.keys(st.edits).length>0;
   $('empty').hidden=has;
   const vn=viewName();
   $('who').innerHTML=vn?(isMe()?esc(vn):'<button data-act="backme" class="backme">← Mis turnos</button> Viendo a <b>'+esc(vn)+'</b>'):'Sube la hoja para empezar';
   $('meBtn').hidden=!has;
+  renderBk(has);
   $('pens').innerHTML='<button class="pen tool" id="undo"'+(undoStack.length?'':' hidden')+'>Deshacer</button><button class="pen tool" id="colors">Colores</button>'+st.types.map(t=>'<button class="pen'+(brush===t.c?' on':'')+'" data-brush="'+esc(t.c)+'" aria-pressed="'+(brush===t.c)+'"><span class="sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(t.c)+'</span><span class="nm">'+esc(t.l)+'</span></button>').join('')+'<button class="pen clear'+(brush===''?' on':'')+'" data-brush="" aria-pressed="'+(brush==='')+'"><span class="sw">✕</span><span class="nm">Libre</span></button>';
   const bt=brush===null?null:(brush===''?{l:'Libre'}:T(brush));
   $('hint').innerHTML=bt?'Pintando <b>'+esc(bt.l)+'</b>'+brushInfo()+'. <button data-act="stopbrush" style="min-height:30px;padding:0 6px;font-size:14px;text-decoration:underline">Terminar</button>':'';
@@ -714,6 +783,7 @@ async function readPdf(file){
 
 async function onFiles(files){
   if(!files||!files.length)return;
+  const js=[...files].find(f=>/\.json$/i.test(f.name));if(js){bkRead(js);return;}
   pending=[];sapQ=[];
   for(const f of files){
     try{
@@ -871,7 +941,10 @@ document.addEventListener('click',e=>{
   if(b.dataset.col){syncDraft();draft[+b.dataset.i].col=b.dataset.col;colorsPanel();return;}
   if(b.dataset.del!==undefined){syncDraft();draft.splice(+b.dataset.del,1);colorsPanel();return;}
   const a=b.dataset.act||b.id;
-  if(a==='close'){pending=[];closeSheet();}
+  if(a==='close'){pending=[];bkPending=null;closeSheet();}
+  else if(a==='bkSave'){bkSave();}
+  else if(a==='bkGo'){bkApply();}
+  else if(a==='bkUndo'){bkUndo();}
   else if(a==='stopbrush'){brush=null;render();}
   else if(a==='swapNew'){swapPanel(editDay.d);}
   else if(a==='wzStart'){swapWizard(editDay.d);}
@@ -927,6 +1000,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click();
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&undoStack.length){e.preventDefault();$('undo').click();}
 });
+for(const id of ['bkFile','bkFile2'])$(id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)bkRead(f);});
 for(const id of ['file','file2'])$(id).addEventListener('change',e=>{onFiles([...e.target.files]);e.target.value='';});
 const em=$('empty');
 ['dragover','dragenter'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();em.classList.add('drag');}));
