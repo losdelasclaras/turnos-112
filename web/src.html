@@ -428,7 +428,7 @@ function render(){
   for(const c in cnt)if(!T(c))list.push([c,cnt[c],'var(--o)']);
   const shifts=['M','T','N'].reduce((a,c)=>a+(cnt[c]||0),0);
   const fChip=(fcnt.n||fcnt.d)?'<span class="chip">Turnos festivos <b>'+((fcnt.n||0)+(fcnt.d||0))+'</b><small style="color:var(--mute);font-weight:500">'+(fcnt.n||0)+' noches · '+(fcnt.d||0)+' días</small></span>':'';
-  const sapH=(st.hours[norm(vn||'')]||{})[k];let calcH=0;for(const d in mo.days)calcH+=hoursOf(mo.days[d],mo.orig[d]);
+  const sapH=(st.hours[norm(vn||'')]||{})[k];let calcH=0;for(const d in mo.days)calcH+=hoursOf(mo.days[d],mo.orig[d],curY,curM,+d);
   const hChip=calcH||sapH?'<span class="chip">Horas del mes <b>'+fmtN(calcH)+'</b>'+(sapH?'<small style="color:var(--mute);font-weight:500">SAP: '+esc(sapH)+'</small>':'')+'</span>':'';
   $('tot').innerHTML=mo.has?list.map(([l,v,col])=>'<span class="chip"><i class="dot" style="background:'+col+'"></i>'+esc(l)+' <b>'+v+'</b></span>').join('')+'<span class="chip">Mañanas + tardes + noches <b>'+shifts+'</b></span>'+hChip+fChip+pChip:'<span class="src">Sin hoja para '+MES[curM]+'. Súbela o pinta los días con la paleta.</span>';
   const nEd=Object.keys(mo.ed).length;
@@ -460,11 +460,15 @@ const working=c=>{const t=T(c);return !!(t&&(['M','T','N'].includes(t.c)||t.ini)
 // Horas que cuenta cada día para la jornada anual:
 // Jornada a realizar fija (1519 h). Horas realizadas = lo que trabajas: turnos con sus horas; V y LD cuentan 0 (restan las horas del turno que quitan); VA y BS cuentan 7 h (sobre M/T no restan nada, sobre una noche restan 5,6)
 const hM=()=>{const t=T('M');return t&&t.h?t.h:7;};
-function vacHoursOf(c,orig){if(c!=='V'&&c!=='LD'&&c!=='VA'&&c!=='BS')return 0;const o=T(orig||'');if(!o||!['M','T','N'].includes(o.c))return 0;return (o.h||0)-hoursOf(c,orig);}
-function hoursOf(c,orig){
+// Horas de la noche según la fecha (baremo): 12,1 h hasta junio de 2026, 12,4 h de julio de 2026 al 31 de marzo de 2027,
+// y desde el 1 de abril de 2027 las del tipo N (12,6 h por defecto, editable en Colores).
+function nightH(y,m,d){const t=T('N');const def=t&&t.h?t.h:12.6;if(y==null)return def;const k=y*10000+(m+1)*100+d;if(k<20260701)return 12.1;if(k<20270401)return 12.4;return def;}
+function vacHoursOf(c,orig,y,m,d){if(c!=='V'&&c!=='LD'&&c!=='VA'&&c!=='BS')return 0;const o=T(orig||'');if(!o||!['M','T','N'].includes(o.c))return 0;return (o.c==='N'?nightH(y,m,d):(o.h||0))-hoursOf(c,orig,y,m,d);}
+function hoursOf(c,orig,y,m,d){
   if(!c)return 0;
   if(c==='V'||c==='LD')return 0; // se restan de la jornada (ver vacHoursOf)
   if(c==='VA'||c==='BS')return hM();
+  if(c==='N')return nightH(y,m,d);
   const t=T(c);return t&&t.h?t.h:0;
 }
 // Festivos oficiales de Asturias + locales de Oviedo + 24 y 31 de diciembre (como los marca SAP)
@@ -539,7 +543,7 @@ function renderSum(){
     const nd=new Date(y,m+1,0).getDate();const hb={};let calc=0,pay=0;
     for(let d=1;d<=nd;d++){
       const c=mo.days[d]||'';const dt=new Date(y,m,d);const wd=dt.getDay();
-      if(c){cnt[c]=(cnt[c]||0)+1;vacTot+=vacHoursOf(c,mo.orig[d]);const hv=hoursOf(c,mo.orig[d]);if(hv){calc+=hv;hb[c]=(hb[c]||0)+hv;}}
+      if(c){cnt[c]=(cnt[c]||0)+1;vacTot+=vacHoursOf(c,mo.orig[d],y,m,d);const hv=hoursOf(c,mo.orig[d],y,m,d);if(hv){calc+=hv;hb[c]=(hb[c]||0)+hv;}}
       const w=working(c);
       if(w&&(wd===0||wd===6))wk++;
       if(isFest(y,m,d)){fests++;if(w)festW++;}
