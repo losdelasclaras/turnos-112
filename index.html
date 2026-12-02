@@ -265,6 +265,10 @@ main{padding-block:4px 48px}
     <p>Guarda en un archivo tus turnos, cambios, notas y festivos. Con él puedes recuperarlo todo si borras datos o cambias de móvil.</p>
     <div class="row"><button class="pri" id="bkSave">Guardar copia</button><label class="btn">Restaurar copia<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label></div>
     <p id="bkInfo"></p>
+    <h3 style="margin-top:22px">Pasar el cuadrante a un compañero</h3>
+    <p>Crea un archivo con las hojas del cuadrante de todos (sin tus notas, cambios ni importes). Se lo mandas por WhatsApp, lo abre con la app y elige su nombre.</p>
+    <div class="row"><button class="pri" id="cqShare">Pasar el cuadrante</button></div>
+    <p id="rotInfo"></p>
   </section>
 </main>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
@@ -484,6 +488,68 @@ function allNames(){
   return [...seen.values()];
 }
 
+/* ---------- Rotación de 49 días ----------
+   El cuadrante sigue este patrón, cada operador un día desplazado del anterior (11 M, 11 T y 6 N cada día).
+   Cada 49 días se salta un día del ciclo (la columna tachada de la hoja): el primero, el 26 de enero de 2027.
+   Comprobado con las 12 hojas de 2027 (99,99 %) y una cartelera SAP de 2026. */
+const ROT='MMTTN...MMTTNN......MMMTTT..MMTTN...MMTTNN.......';
+const dnum=(y,m,d)=>Math.round(Date.UTC(y,m,d)/864e5),ROT0=dnum(2027,0,1),SKIP0=dnum(2027,0,26);
+const rotAt=(o,y,m,d)=>{const n=dnum(y,m,d);const i=n-ROT0+o+Math.floor((n-SKIP0)/49)+1;return ROT[((i%49)+49)%49];};
+const isFull=sh=>sh&&!sh.rot&&sh.people.length>=20;
+const nDays=(y,m)=>new Date(y,m+1,0).getDate();
+function rotRef(){const ks=Object.keys(st.sheets).filter(k=>isFull(st.sheets[k])).sort();return ks.length?ks[ks.length-1]:null;}
+function rotOffsets(k){
+  const [y,m]=k.split('-').map(Number);const sh=st.sheets[k];const nd=nDays(y,m-1);const out=[];
+  for(const p of sh.people){let best=-1,bo=-1,cnt=0;
+    for(let o=0;o<49;o++){let ok=0,n=0;for(let d=1;d<=nd;d++){const c=p.days[d]||'.';if(!'MTN.'.includes(c))continue;n++;if(rotAt(o,y,m-1,d)===c)ok++;}
+      if(ok>best){best=ok;bo=o;cnt=n;}}
+    if(cnt>=15&&best/cnt>=0.85)out.push({name:p.name,o:bo});}
+  return out;
+}
+// Rellena con la rotación los meses que no tienen hoja real, desde la última hoja completa hasta diciembre del año siguiente (mínimo 2028).
+// Una hoja real (PDF del cuadrante) siempre manda: al subirla sustituye a la calculada.
+function fillRotation(){
+  const ref=rotRef();if(!ref)return 0;const offs=rotOffsets(ref);if(offs.length<20)return 0;
+  let [y,m]=ref.split('-').map(Number);m--;const endY=Math.max(2028,y+1);let n=0;const at=new Date().toISOString();
+  const rows=(yy,mm)=>offs.map(x=>{const days={};for(let d=1;d<=nDays(yy,mm);d++){const c=rotAt(x.o,yy,mm,d);if(c!=='.')days[d]=c;}return {name:x.name,days};});
+  while(true){m++;if(m>11){m=0;y++;}if(y>endY)break;const k=key(y,m);const ex=st.sheets[k];
+    if(isFull(ex))continue;
+    if(ex&&!ex.rot){ // hoja personal (cartelera SAP): se queda como está y se añaden los demás
+      const have=new Set(ex.people.map(p=>norm(p.name)));const add=rows(y,m).filter(r=>!have.has(norm(r.name))&&!ex.people.some(p=>rowOf({people:[r]},p.name)));
+      if(add.length){ex.people.push(...add.map(r=>({...r,rot:true})));n++;}continue;}
+    const nw={src:'rotación',rot:true,at,ref,people:rows(y,m)};
+    if(!ex||JSON.stringify(ex.people)!==JSON.stringify(nw.people)||ex.ref!==ref){st.sheets[k]=nw;n++;}
+  }
+  return n;
+}
+function rotMonths(){return Object.keys(st.sheets).filter(k=>st.sheets[k].rot).sort();}
+const kName=k=>{const [y,m]=k.split('-');return MES[+m-1].slice(0,3)+' '+y;};
+
+/* ---------- Pasar el cuadrante a un compañero ---------- */
+async function shareCuadrante(){
+  const sheets={};for(const k in st.sheets)if(isFull(st.sheets[k])){const sh=st.sheets[k];sheets[k]={src:sh.src,at:sh.at,people:sh.people.map(p=>({name:p.name,days:p.days}))};}
+  const ks=Object.keys(sheets).sort();if(!ks.length){toast('No tienes hojas completas del cuadrante que pasar');return;}
+  const d=new Date();const name='cuadrante-112-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';
+  const file=new File([JSON.stringify({app:'misturnos112',cuadrante:1,at:d.toISOString(),sheets})],name,{type:'application/json'});
+  const txt='Te paso el cuadrante para la app Mis turnos: https://losdelasclaras.github.io/turnos-112/ . Instala la app, abre este archivo con ella (o dale a «Restaurar una copia») y elige tu nombre.';
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Cuadrante 112',text:txt});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  toast('Archivo descargado: '+name);
+}
+function importCuadrante(obj){
+  let n=0;
+  for(const k in obj.sheets||{}){const inc=obj.sheets[k];if(!inc||!Array.isArray(inc.people)||inc.people.length<20)continue;const ex=st.sheets[k];
+    if(isFull(ex))continue; // la que ya tienes se queda
+    if(ex&&!ex.rot){ // hoja personal: se queda y se añaden los demás
+      for(const p of inc.people)if(!rowOf(ex,p.name))ex.people.push({name:p.name,days:{...p.days}});n++;continue;}
+    st.sheets[k]={src:inc.src||'PDF',at:inc.at||'',people:inc.people.map(p=>({name:String(p.name),days:{...p.days}}))};n++;}
+  const r=fillRotation();save();
+  const ks=Object.keys(st.sheets).sort();if(ks.length&&!st.me){const l=ks.filter(k=>isFull(st.sheets[k])).pop()||ks[0];curY=+l.slice(0,4);curM=+l.slice(5)-1;}
+  render();closeSheet();
+  const msg='Cuadrante recibido: '+n+' meses'+(r?' · completado hasta dic. '+rotMonths().slice(-1)[0].slice(0,4)+' con la rotación':'');
+  if(!st.me){toast(msg);pickPerson('me');}else toast(msg);
+}
+
 /* ---------- Copia de seguridad ---------- */
 const BKPREV=KEY+'-antes';
 const fmtDate=t=>{const d=new Date(t);return d.getDate()+' de '+MES[d.getMonth()]+' de '+d.getFullYear();};
@@ -500,6 +566,7 @@ function renderBk(has){
   else h='<span class="old">Aún no has guardado ninguna copia.</span>';
   try{if(localStorage.getItem(BKPREV))h+=' <button class="lnk" id="bkUndo">Volver a como estaba antes de restaurar</button>';}catch(e){}
   $('bkInfo').innerHTML=h;
+  const rm=rotMonths();$('rotInfo').innerHTML=rm.length?'Meses calculados con la rotación de 49 días: <b>'+kName(rm[0])+' – '+kName(rm[rm.length-1])+'</b>. Al subir la hoja real de un mes, se sustituye.':'';$('cqShare').hidden=!Object.values(st.sheets).some(isFull);
 }
 async function bkSave(){
   st.lastBk=Date.now();save();
@@ -516,6 +583,7 @@ async function bkSave(){
 let bkPending=null;
 async function bkRead(f){
   let obj;try{obj=JSON.parse(await f.text());}catch(e){toast('Ese archivo no es una copia de Mis turnos');return;}
+  if(obj&&obj.app==='misturnos112'&&obj.cuadrante){importCuadrante(obj);return;}
   const raw=obj&&obj.app==='misturnos112'?obj.data:obj;
   const s=migrate(raw);
   if(!s||!s.sheets){toast('Ese archivo no es una copia de Mis turnos');return;}
@@ -577,10 +645,11 @@ function render(){
   $('tot').innerHTML=mo.has?list.map(([l,v,col])=>'<span class="chip"><i class="dot" style="background:'+col+'"></i>'+esc(l)+' <b>'+v+'</b></span>').join('')+'<span class="chip">Mañanas + tardes + noches <b>'+shifts+'</b></span>'+hChip+fChip+pChip:'<span class="src">Sin hoja para '+MES[curM]+'. Súbela o pinta los días con la paleta.</span>';
   const nEd=Object.keys(mo.ed).length;
   let src='';
-  if(mo.sh){src='De '+esc(mo.sh.src||'PDF')+(mo.sh.at?' · '+esc(new Date(mo.sh.at).toLocaleDateString('es-ES')):'');if(!mo.row&&vn)src+=' · '+esc(vn)+' no aparece en esta hoja';}
+  if(mo.sh&&(mo.sh.rot||(mo.row&&mo.row.rot))){src='Calculado con la rotación de 49 días (sin vacaciones ni cambios). Cuando subas la hoja de este mes, manda la hoja.';}
+  else if(mo.sh){src='De '+esc(mo.sh.src||'PDF')+(mo.sh.at?' · '+esc(new Date(mo.sh.at).toLocaleDateString('es-ES')):'');if(!mo.row&&vn)src+=' · '+esc(vn)+' no aparece en esta hoja';}
   else if(nEd)src='Sin hoja: días puestos a mano';
   if(nEd)src+=' · '+nEd+' día'+(nEd>1?'s':'')+' cambiado'+(nEd>1?'s':'')+' (punto en la esquina) · <button data-act="restoreM">'+(mo.sh?'Volver al cuadrante':'Quitar cambios')+'</button>';
-  if(mo.sh)src+=' · <button data-act="delM" class="danger">Quitar la hoja</button>';
+  if(mo.sh&&!mo.sh.rot)src+=' · <button data-act="delM" class="danger">Quitar la hoja</button>';
   $('src').innerHTML=src;
   $('yTitle').textContent='Año '+curY;
   let mh='';
@@ -1041,6 +1110,7 @@ function proceed(){
       for(const d in ek)if(((row&&row.days[d])||'')===ek[d])delete ek[d];
       if(!Object.keys(ek).length)delete st.edits[p][k];}
   }
+  fillRotation();
   const l=done[done.length-1];curY=l.year;curM=l.month;save();render();
   const what=done.length===1?cap(MES[done[0].month])+' '+done[0].year+' guardado':done.length+' meses guardados';
   if(!st.me){toast(what);return pickPerson('me');}
@@ -1127,6 +1197,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act||b.id;
   if(a==='close'){pending=[];bkPending=null;closeSheet();}
   else if(a==='bkSave'){bkSave();}
+  else if(a==='cqShare'){shareCuadrante();}
   else if(a==='payEdit'){payPanel();}
   else if(a==='payReset'){$('payN').value=PAYDEF.N;$('payF').value=PAYDEF.F;$('payNF').value=PAYDEF.NF;}
   else if(a==='paySave'){const v=id=>{const x=parseFloat(String($(id).value).replace(',','.'));return isFinite(x)&&x>=0?x:null;};const n=v('payN'),f=v('payF'),nf=v('payNF');if(n==null||f==null||nf==null){toast('Revisa los importes');return;}st.pay={N:n,F:f,NF:nf};save();closeSheet();render();toast('Importes guardados');}
@@ -1237,6 +1308,7 @@ window.importShared=(name,b64)=>{
   onFiles([new File([u],name||'hoja.pdf',{type:'application/pdf'})]);}catch(e){toast('No se pudo abrir el PDF');}
 };
 
+try{if(fillRotation()){st.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(st));}}catch(e){console.error(e)}
 render();
 
 (async()=>{
@@ -1246,7 +1318,7 @@ render();
     if(!d||!u)return;const uid=await u.id();if(!uid)return;
     docRef=d.collection('data/users/'+uid).doc('turnos');
     const s=await docRef.get();
-    if(s.exists){const v=migrate(JSON.parse(JSON.stringify(s.data()||{})));if(v&&(v.upd||0)>=(st.upd||0)){st=v;st.sheets=st.sheets||{};st.edits=st.edits||{};st.alias=st.alias||{};st.hours=st.hours||{};if(!Array.isArray(st.types)||!st.types.length)st.types=JSON.parse(JSON.stringify(DEF));try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}render();}else if(st.upd)save();}
+    if(s.exists){const v=migrate(JSON.parse(JSON.stringify(s.data()||{})));if(v&&(v.upd||0)>=(st.upd||0)){st=v;st.sheets=st.sheets||{};st.edits=st.edits||{};st.alias=st.alias||{};st.hours=st.hours||{};if(!Array.isArray(st.types)||!st.types.length)st.types=JSON.parse(JSON.stringify(DEF));try{fillRotation();}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}render();}else if(st.upd)save();}
     else if(st.upd)save();
   }catch(e){docRef=null;}
 })();
