@@ -35,6 +35,10 @@ header .wrap{display:flex;gap:10px;align-items:center;justify-content:space-betw
 header .ttl{min-width:0}
 h1{font:700 22px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0}
 .who{font-weight:600;font-size:13px;line-height:1.3;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewing{display:flex;align-items:center;gap:10px;margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:var(--amber);color:var(--amberi);border:0}
+.viewing .vn{flex:1;min-width:0}.viewing .vl{font-size:13px;font-weight:600;opacity:.85}.viewing .vb{font-size:19px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.viewing button{flex-shrink:0;min-height:40px;border-radius:999px;padding:0 14px;font-weight:700;background:var(--amberi);color:var(--amber);border:0}
+.viewing[hidden]{display:none}
 .who button{min-height:28px!important;font-size:13px}
 .backme{background:var(--amberi)!important;color:var(--amber)!important;border-radius:999px;padding:0 10px!important;margin-right:4px;font-weight:700}
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;font-weight:600;background:var(--amberi);color:var(--amber);cursor:pointer}
@@ -246,6 +250,7 @@ main{padding-block:4px 48px}
     <p class="hint" id="hint"></p>
   </section>
   <section id="cal">
+    <div class="viewing" id="viewing" hidden></div>
     <div class="bar"><h2 id="mTitle" class="cap"></h2><div class="nav"><button id="shareM" aria-label="Compartir el mes" title="Compartir el mes" style="width:auto;padding:0 12px;font-size:15px">Compartir</button><button id="prev" aria-label="Mes anterior">‹</button><button id="next" aria-label="Mes siguiente">›</button></div></div>
     <div class="grid" id="dows"></div>
     <div class="grid" id="days" style="margin-top:6px"></div>
@@ -615,7 +620,8 @@ function render(){
   const has=Object.keys(st.sheets).length>0||Object.keys(st.edits).length>0;
   $('empty').hidden=has;
   const vn=viewName();
-  $('who').innerHTML=vn?(isMe()?esc(vn):'<button data-act="backme" class="backme">← Mis turnos</button> Viendo a <b>'+esc(vn)+'</b>'):'Sube la hoja para empezar';
+  {const v=$('viewing');const other=!!vn&&!isMe();v.hidden=!other;v.innerHTML=other?'<span class="vn"><span class="vl">Estás viendo el calendario de</span><br><span class="vb">'+esc(vn)+'</span></span><button data-act="backme">← Mis turnos</button>':'';}
+  $('who').innerHTML=vn?(isMe()?esc(vn):'Viendo a '+esc(vn)):'Sube la hoja para empezar';
   $('meBtn').hidden=!has;
   renderBk(has);
   $('pens').innerHTML='<button class="pen tool" id="undo"'+(undoStack.length?'':' hidden')+'>Deshacer</button><button class="pen tool" id="colors">Colores</button>'+st.types.map(t=>'<button class="pen'+(brush===t.c?' on':'')+'" data-brush="'+esc(t.c)+'" aria-pressed="'+(brush===t.c)+'"><span class="sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(t.c)+'</span><span class="nm">'+esc(t.l)+'</span></button>').join('')+'<button class="pen clear'+(brush===''?' on':'')+'" data-brush="" aria-pressed="'+(brush==='')+'"><span class="sw">✕</span><span class="nm">Libre</span></button>';
