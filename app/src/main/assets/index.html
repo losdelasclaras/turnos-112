@@ -430,7 +430,7 @@ const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','se
 const SW=['#5cc93a','#14b5e8','#e63228','#ffc000','#ff7a1a','#a259d9','#e84393','#1e63d6','#0f9d8a','#8b5a2b','#6b7280','#1f2937'];
 const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.6,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'LD',l:'Libre disposición',col:'#ff7a1a'},{c:'VA',l:'Vacación por antigüedad',col:'#e84393'},{c:'BS',l:'Libre disposición adicional',col:'#8b5a2b'}];
 const NICE={LD:'Libre disposición',VA:'Vacación por antigüedad',BS:'Libre disposición adicional'};
-const DEFAL={V:23,LD:6};
+const DEFAL={V:22,LD:6};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
@@ -466,6 +466,8 @@ st.fest=st.fest||{};
     for(const p in (st.allow||{}))for(const y in st.allow[p]){const a=st.allow[p][y];if('AP' in a){if(!('LD' in a))a.LD=a.AP;delete a.AP;}}
     for(const s_ of (st.swaps||[])){if(s_.from==='AP')s_.from='LD';if(s_.to==='AP')s_.to='LD';}}
   for(const d of DEF)if(['LD','VA','BS'].includes(d.c)&&!st.types.some(t=>t.c===d.c))st.types.push({...d});
+  // Las vacaciones son 22 días (antes la app ponía 23 por error): una sola vez, quita los 23 guardados para que salga el 22
+  if(!st.fixV22){for(const p in (st.allow||{}))for(const y in st.allow[p]){const a=st.allow[p][y];if(a&&a.V===23)delete a.V;}st.fixV22=1;}
   for(const t of st.types){if(NICE[t.c]&&/Lbr\.|antig[üu]ed$|Asuntos/.test(t.l))t.l=NICE[t.c];if(['V','LD','VA','BS'].includes(t.c))t.h=0;}
   try{if(localStorage.getItem(KEY))localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}
 })();
@@ -959,7 +961,7 @@ function renderDays(){
   const types=['V','LD','VA','BS'].map(T).filter(Boolean);
   const rows=types.map(t=>{const u=usedOf(name,y,t.c);const have=al[t.c];const left=have!=null&&have!==''?have-u.n:null;
     return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Tengo<input type="number" min="0" max="400" step="1" inputmode="numeric" data-allow="'+esc(t.c)+'" value="'+(have??'')+'" placeholder="—"></label><span class="du">'+u.n+' usados'+(u.skip?'<small>'+u.skip+' sobre turno</small>':'')+'</span><span class="dq '+(left==null?'':left<0?'neg':left===0?'zero':'pos')+'">'+(left==null?'':left<0?'Te pasas '+(-left):'Quedan '+left)+'</span></div>';}).join('');
-  el.innerHTML='<h3>Mis días de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Vacaciones (23) y libre disposición (6) vienen puestos. Los de antigüedad y los adicionales los pone cada uno a principio de año. Para planificar vacaciones, elige el tipo en la paleta y pinta los días: verás cuántos te quedan y qué turnos te saltas.</p><div class="dias">'+rows+'</div>';
+  el.innerHTML='<h3>Mis días de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Vacaciones (22) y libre disposición (6) vienen puestos. Los de antigüedad y los adicionales los pone cada uno a principio de año. Para planificar vacaciones, elige el tipo en la paleta y pinta los días: verás cuántos te quedan y qué turnos te saltas.</p><div class="dias">'+rows+'</div>';
 }
 function brushInfo(){
   if(!brush||working(brush))return '';
