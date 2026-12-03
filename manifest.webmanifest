@@ -10,9 +10,22 @@
   "background_color": "#f6f7f4",
   "theme_color": "#ffc000",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "share_target": {
     "action": "./recibir",
@@ -21,10 +34,29 @@
     "params": {
       "title": "title",
       "text": "text",
-      "files": [ { "name": "f", "accept": ["application/pdf", ".pdf"] } ]
+      "files": [
+        {
+          "name": "f",
+          "accept": [
+            "application/pdf",
+            ".pdf",
+            "application/json",
+            ".json",
+            "text/plain",
+            "application/octet-stream"
+          ]
+        }
+      ]
     }
   },
   "file_handlers": [
-    { "action": "./", "accept": { "application/pdf": [".pdf"] } }
+    {
+      "action": "./",
+      "accept": {
+        "application/pdf": [
+          ".pdf"
+        ]
+      }
+    }
   ]
 }

@@ -241,7 +241,8 @@ main{padding-block:4px 48px}
     <h2>Pasa el cuadrante a tu calendario</h2>
     <p>Sube tu <b>cartelera anual</b> (el PDF personal de SAP con todo el año) o la <b>hoja del mes</b> del cuadrante. Tus mañanas, tardes, noches, vacaciones y demás quedan en tu calendario.</p>
     <label class="btn">Elegir PDF<input type="file" id="file2" accept="application/pdf,.pdf" multiple></label>
-    <p class="bkfirst">¿Vienes de otro móvil? <label class="lnkl">Restaurar una copia<input type="file" id="bkFile2" accept=".json,application/json,text/plain"></label></p>
+    <p class="bkfirst">¿Te han pasado el cuadrante por WhatsApp? <button class="lnk lnkl" id="cqPaste2" style="font-weight:700">Pegar el enlace</button></p>
+    <p class="bkfirst" style="margin-top:6px">¿Vienes de otro móvil? <label class="lnkl">Restaurar una copia<input type="file" id="bkFile2" accept=".json,application/json,text/plain"></label></p>
   </section>
   <section class="next" id="nxt" hidden style="display:none"></section>
   <section class="pal" id="pal">
@@ -271,8 +272,8 @@ main{padding-block:4px 48px}
     <div class="row"><button class="pri" id="bkSave">Guardar copia</button><label class="btn">Restaurar copia<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label></div>
     <p id="bkInfo"></p>
     <h3 style="margin-top:22px">Pasar el cuadrante a un compañero</h3>
-    <p>Crea un archivo con las hojas del cuadrante de todos (sin tus notas, cambios ni importes). Se lo mandas por WhatsApp, lo abre con la app y elige su nombre.</p>
-    <div class="row"><button class="pri" id="cqShare">Pasar el cuadrante</button></div>
+    <p>Crea un enlace con las hojas del cuadrante de todos (sin tus notas, cambios ni importes). Se lo mandas por WhatsApp, lo toca con la app instalada (o lo copia y lo pega en la app) y elige su nombre.</p>
+    <div class="row"><button class="pri" id="cqShare">Pasar el cuadrante</button><button id="cqPaste">Pegar enlace del cuadrante</button></div>
     <p id="rotInfo"></p>
   </section>
 </main>
@@ -389,7 +390,39 @@ function rotMonths(){return Object.keys(st.sheets).filter(k=>st.sheets[k].rot).s
 const kName=k=>{const [y,m]=k.split('-');return MES[+m-1].slice(0,3)+' '+y;};
 
 /* ---------- Pasar el cuadrante a un compañero ---------- */
+const CQ_URL='https://losdelasclaras.github.io/turnos-112/';
+const b64u=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+const ub64=t=>{t=t.replace(/-/g,'+').replace(/_/g,'/');while(t.length%4)t+='=';const b=atob(t);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
+async function zip(str){const cs=new CompressionStream('deflate-raw');const w=cs.writable.getWriter();w.write(new TextEncoder().encode(str));w.close();return new Uint8Array(await new Response(cs.readable).arrayBuffer());}
+async function unzip(u){const ds=new DecompressionStream('deflate-raw');const w=ds.writable.getWriter();w.write(u).catch(()=>{});w.close().catch(()=>{});return new TextDecoder().decode(await new Response(ds.readable).arrayBuffer());}
+function fullSheets(){const o={};for(const k in st.sheets)if(isFull(st.sheets[k]))o[k]=st.sheets[k];return o;}
+async function cqLink(){
+  const sh=fullSheets();const ks=Object.keys(sh).sort();if(!ks.length)return null;
+  const names=[];for(const k of ks)for(const p of sh[k].people)if(!names.includes(p.name))names.push(p.name);
+  const m={};for(const k of ks){const [y,mo]=k.split('-').map(Number);const nd=nDays(y,mo-1);const idx={};for(const p of sh[k].people)idx[p.name]=p;
+    m[k]={s:sh[k].src||'',r:names.map(n=>{const p=idx[n];if(!p)return null;const a=[];for(let d=1;d<=nd;d++)a.push(p.days[d]||'');return a.join(',');})};}
+  return CQ_URL+'#cq='+b64u(await zip(JSON.stringify({v:1,n:names,m})));
+}
+async function cqDecode(code){
+  const o=JSON.parse(await unzip(ub64(code)));if(!o||o.v!==1||!Array.isArray(o.n))throw 0;
+  const sheets={};for(const k in o.m){const e=o.m[k];const people=[];e.r.forEach((row,i)=>{if(row==null)return;const days={};row.split(',').forEach((c,j)=>{if(c)days[j+1]=c;});people.push({name:o.n[i],days});});sheets[k]={src:e.s||'PDF',at:'',people};}
+  return {app:'misturnos112',cuadrante:1,sheets};
+}
+async function cqFromText(t){
+  const m=String(t||'').match(/#cq=([A-Za-z0-9_-]+)/);if(!m){toast('Eso no parece un enlace del cuadrante');return false;}
+  try{importCuadrante(await cqDecode(m[1]));return true;}catch(e){toast('El enlace está incompleto o roto. Pide que te lo vuelvan a mandar.');return false;}
+}
+function cqPastePanel(){
+  openSheet('<h2>Pegar enlace del cuadrante</h2><p>En WhatsApp, mantén pulsado el mensaje con el enlace › <b>Copiar</b>, y pégalo aquí.</p><textarea id="cqTxt" rows="4" style="width:100%;font-size:14px;border-radius:10px;border:1px solid var(--line);padding:8px;background:var(--bg);color:var(--ink)" placeholder="https://losdelasclaras.github.io/turnos-112/#cq=…"></textarea><div class="row"><button data-act="cqClip">Pegar del portapapeles</button><button data-act="close">Cancelar</button><button class="pri" data-act="cqGo">Cargar</button></div>');
+}
 async function shareCuadrante(){
+  let link=null;try{link=await cqLink();}catch(e){}
+  if(!link){return shareCuadranteFile();}
+  const txt='Cuadrante 112 para la app Mis turnos. Toca el enlace con la app instalada (o cópialo y pégalo en la app: «Pegar enlace del cuadrante»):\n'+link;
+  if(navigator.share){try{await navigator.share({text:txt});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  try{await navigator.clipboard.writeText(txt);toast('Enlace copiado: pégalo en WhatsApp');}catch(e){openSheet('<h2>Enlace del cuadrante</h2><p>Copia todo el texto y mándalo por WhatsApp:</p><textarea rows="6" style="width:100%;font-size:12px">'+esc(txt)+'</textarea><div class="row"><button data-act="close">Cerrar</button></div>');}
+}
+async function shareCuadranteFile(){
   const sheets={};for(const k in st.sheets)if(isFull(st.sheets[k])){const sh=st.sheets[k];sheets[k]={src:sh.src,at:sh.at,people:sh.people.map(p=>({name:p.name,days:p.days}))};}
   const ks=Object.keys(sheets).sort();if(!ks.length){toast('No tienes hojas completas del cuadrante que pasar');return;}
   const d=new Date();const name='cuadrante-112-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';
@@ -1062,6 +1095,9 @@ document.addEventListener('click',e=>{
   if(a==='close'){pending=[];bkPending=null;closeSheet();}
   else if(a==='bkSave'){bkSave();}
   else if(a==='cqShare'){shareCuadrante();}
+  else if(a==='cqPaste'||a==='cqPaste2'){cqPastePanel();}
+  else if(a==='cqClip'){navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText().then(t=>{$('cqTxt').value=t;}).catch(()=>toast('No se pudo leer: mantén pulsado el cuadro y pega')):toast('Mantén pulsado el cuadro y pega');}
+  else if(a==='cqGo'){cqFromText($('cqTxt').value);}
   else if(a==='payEdit'){payPanel();}
   else if(a==='payReset'){$('payN').value=PAYDEF.N;$('payF').value=PAYDEF.F;$('payNF').value=PAYDEF.NF;}
   else if(a==='paySave'){const v=id=>{const x=parseFloat(String($(id).value).replace(',','.'));return isFinite(x)&&x>=0?x:null;};const n=v('payN'),f=v('payF'),nf=v('payNF');if(n==null||f==null||nf==null){toast('Revisa los importes');return;}st.pay={N:n,F:f,NF:nf};save();closeSheet();render();toast('Importes guardados');}
@@ -1160,7 +1196,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reloa
   history.replaceState(null,'',location.pathname);
   try{const c=await caches.open('turnos-share');const r=await c.match('recibido');if(!r)return;
     const list=await r.json();await c.delete('recibido');
-    const files=list.map(x=>{const bin=atob(x.b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new File([u],x.n||'hoja.pdf',{type:'application/pdf'});});
+    const tx=list.filter(x=>x.t).map(x=>x.t).join(' ');if(tx&&/#cq=/.test(tx)){cqFromText(tx);return;}
+    const files=list.filter(x=>x.b).map(x=>{const bin=atob(x.b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new File([u],x.n||'hoja.pdf',{type:/\.json$/i.test(x.n||'')?'application/json':'application/pdf'});});if(!files.length)return;
     const go=()=>window.pdfjsLib?onFiles(files):setTimeout(go,200);go();
   }catch(e){toast('No se pudo abrir el PDF compartido');}
 })();
@@ -1174,6 +1211,7 @@ window.importShared=(name,b64)=>{
 
 try{if(fillRotation()){st.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(st));}}catch(e){console.error(e)}
 render();
+if(/#cq=/.test(location.hash)){const h=location.hash;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}cqFromText(h);}
 
 (async()=>{
   try{
