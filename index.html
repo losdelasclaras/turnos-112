@@ -121,6 +121,7 @@ main{padding-block:4px 48px}
 .bkfirst{margin-top:16px;font-size:15px}.lnkl{text-decoration:underline;cursor:pointer;font-weight:600}
 .fld{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}.fld span{display:flex;flex-direction:column;font-weight:600}.fld small{font-weight:400;color:var(--mute);font-size:13px}.fld input{width:7em;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 10px;font-size:16px;text-align:right;background:var(--bg);color:var(--ink)}
 .pmf[hidden]{display:none}.pmf{display:block;margin:6px 0;font-size:14px;font-weight:600}.pmf input{margin-top:4px;font-weight:400}.pmmot{display:grid;gap:6px;font-size:15px}.pmmot label{display:flex;gap:8px;align-items:center}.pmrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;font-size:14px}.pmrow input[type=date]{flex:1;min-width:8.5em}.pmfirma{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.pmfirma img{height:56px;background:#fff;border:1px solid var(--line);border-radius:8px}.pmchk{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}
+.verline{text-align:center;color:var(--mute);font-size:13px;margin:28px 0 12px}.verline .lnk{font-weight:600}
 .bk p{margin:4px 0 10px;color:var(--mut,#666)}.bk .row{justify-content:flex-start}.bk .row label.btn{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.bk .old{color:#b45309}.lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}.pchip{cursor:pointer;font:inherit;color:inherit}
 .bk .lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
 .sum h3{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
@@ -280,6 +281,7 @@ main{padding-block:4px 48px}
     <div class="row"><button class="pri" id="cqShare">Pasar el cuadrante</button><button id="cqPaste">Pegar enlace del cuadrante</button></div>
     <p id="rotInfo"></p>
   </section>
+  <p class="verline">Versión del <b id="appVer"></b> · <button class="lnk" id="updBtn">Buscar actualización</button></p>
 </main>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span></div>
@@ -1360,6 +1362,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act||b.id;
   if(a==='close'){pending=[];bkPending=null;closeSheet();}
   else if(a==='bkSave'){bkSave();}
+  else if(a==='updBtn'){forceUpdate();}
   else if(a==='cqShare'){shareCuadrante();}
   else if(a==='cqPaste'||a==='cqPaste2'){cqPastePanel();}
   else if(a==='cqClip'){navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText().then(t=>{$('cqTxt').value=t;}).catch(()=>toast('No se pudo leer: mantén pulsado el cuadro y pega')):toast('Mantén pulsado el cuadro y pega');}
@@ -1458,12 +1461,25 @@ $('instGo').addEventListener('click',async()=>{
   openSheet('<h2>Instalar en iPhone</h2><ol class="steps"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li></ol><p>Tendrás el icono de Mis turnos como cualquier otra app y funcionará sin conexión.</p><div class="row"><button class="pri" data-act="close">Entendido</button></div>');
 });
 if(onPages&&'serviceWorker' in navigator){
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update();}catch(e){}}).catch(()=>{});
   navigator.serviceWorker.addEventListener('message',e=>{
     if(e.data&&e.data.t==='turnos-nueva'){$('toast').innerHTML='<span>Hay una versión nueva de la app</span><button data-act="reload">Actualizar</button>';$('toast').classList.add('on');clearTimeout(toast.h);}
   });
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
+/* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
+const APP_BUILD='4 dic, 19:15';
+async function forceUpdate(){
+  const b=$('updBtn');if(b){b.disabled=true;b.textContent='Buscando…';}
+  try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const txt=await r.text();
+    const m=txt.match(/const APP_BUILD='([^']*)'/);const nv=m?m[1]:'';
+    if('caches' in window){for(const k of await caches.keys())if(k.startsWith('turnos-v')){const c=await caches.open(k);await c.put('index.html',new Response(txt,{headers:{'content-type':'text/html; charset=utf-8'}}));}}
+    try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)await reg.update();}catch(e){}
+    if(nv&&nv===APP_BUILD){toast('Ya tienes la última versión ('+APP_BUILD+')');if(b){b.disabled=false;b.textContent='Buscar actualización';}return;}
+    toast('Actualizando…');setTimeout(()=>location.reload(),400);
+  }catch(e){toast('Sin conexión: prueba cuando tengas internet');if(b){b.disabled=false;b.textContent='Buscar actualización';}}
+}
+{const v=$('appVer');if(v)v.textContent=APP_BUILD;}
 /* PDF compartido desde WhatsApp, correo… (Android: Compartir › Mis turnos) */
 (async()=>{
   if(!/[?&]recibido=1/.test(location.search)||!('caches' in window))return;
