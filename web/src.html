@@ -380,7 +380,8 @@ function pmRender(){
   const sm='style="min-height:40px;border-radius:10px;border:1px solid var(--line);padding:0 6px;font-size:15px;background:var(--bg);color:var(--ink)"';
   let h='<h2>Pedir permiso</h2><p class="note">Se genera el impreso de <b>Concesión de permisos y licencias</b> en PDF. Tus datos se guardan solo en este móvil.</p>';
   h+='<h3>Mis datos</h3><label class="pmf">Apellidos y nombre<input id="pmNom" '+inp+' value="'+esc(pf.nombre||'')+'" autocomplete="name"></label>'
-    +'<div style="display:flex;gap:8px"><label class="pmf" style="flex:1">DNI<input id="pmDni" '+inp+' value="'+esc(pf.dni||'')+'" autocomplete="off"></label><label class="pmf" style="flex:1">Destino<input id="pmDes" '+inp+' value="'+esc(pf.destino||'SAMU CCU')+'"></label></div>';
+    +'<div style="display:flex;gap:8px"><label class="pmf" style="flex:1">DNI<input id="pmDni" '+inp+' value="'+esc(pf.dni||'')+'" autocomplete="off"></label><label class="pmf" style="flex:1">Destino<input id="pmDes" '+inp+' value="'+esc(pf.destino||'SAMU CCU')+'"></label></div>'
+    +'<label class="pmf">Correo al que se manda (opcional)<input id="pmMail" type="email" inputmode="email" '+inp+' value="'+esc(pf.mailTo||'')+'" placeholder="supervision@…" autocomplete="off"></label>';
   h+='<h3>Motivo</h3><div class="pmmot">'+PM_MOT.map(m=>'<label><input type="radio" name="pmMot" value="'+m[0]+'"'+(S.mot===m[0]?' checked':'')+'> '+esc(m[1])+'</label>').join('')+'</div>'
     +'<label class="pmf" id="pmOtroW"'+(S.mot==='otro'?'':' hidden')+'>Indica el motivo<input id="pmOtro" '+inp+' value="'+esc(S.otro)+'"></label>';
   h+='<h3>Período</h3>'+S.rows.map((r,i)=>'<div class="pmrow"><span>Del</span><input type="date" id="pmD'+i+'" '+sm+' value="'+r.del+'"><span>al</span><input type="date" id="pmA'+i+'" '+sm+' value="'+r.al+'"><span>Turno</span><input id="pmT'+i+'" '+sm+' size="3" maxlength="6" value="'+esc(r.t)+'"></div>').join('')
@@ -396,7 +397,7 @@ function pmRead(){
   const S=pmState;const v=id=>($(id)?$(id).value.trim():'');const r=document.querySelector('input[name=pmMot]:checked');
   S.mot=r?r.value:'';S.otro=v('pmOtro');S.hd=v('pmHd');S.lugar=v('pmLug');S.fecha=v('pmFec');S.mark=$('pmMark')?$('pmMark').checked:false;
   S.rows=[0,1,2].map(i=>({del:v('pmD'+i),al:v('pmA'+i)||v('pmD'+i),t:v('pmT'+i)}));
-  st.perfil={...(st.perfil||{}),nombre:v('pmNom'),dni:v('pmDni').toUpperCase(),destino:v('pmDes'),lugar:S.lugar};
+  st.perfil={...(st.perfil||{}),nombre:v('pmNom'),dni:v('pmDni').toUpperCase(),destino:v('pmDes'),lugar:S.lugar,mailTo:v('pmMail')};
 }
 function pmMarkCal(code){
   const name=viewName();let n=0;
@@ -470,10 +471,26 @@ async function pmGo(){
   let doc;try{doc=await pmPDF();}catch(e){toast('No se pudo crear el PDF. Abre la app con conexión una vez y vuelve a probar.');return;}
   const code={vac:'V',ld:'LD',va:'VA',bs:'BS'}[S.mot];let n=0;if(S.mark&&code)n=pmMarkCal(code);
   save();render();
-  const fn='permiso-'+(S.rows[0].del||'')+'.pdf';const file=new File([doc.output('blob')],fn,{type:'application/pdf'});
-  closeSheet();if(n)toast(n+(n===1?' día apuntado':' días apuntados')+' en tu calendario');
-  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Solicitud de permiso'});return;}catch(e){if(e&&e.name==='AbortError')return;}}
-  const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
+  const fn='permiso-'+(S.rows[0].del||'')+'.pdf';pmFile=new File([doc.output('blob')],fn,{type:'application/pdf'});
+  const motTxt=(PM_MOT.find(m=>m[0]===S.mot)||[])[1]||'';const per=S.rows.filter(r=>r.del).map(r=>(r.al&&r.al!==r.del?'del '+esD(r.del)+' al '+esD(r.al):esD(r.del))+(r.t?' (turno '+r.t+')':'')).join(', ');
+  pmMail={subj:'Solicitud de permiso – '+(pf.nombre||'')+' – '+(S.mot==='otro'?S.otro:motTxt)+' – '+per,
+    body:'Buenos días:\n\nAdjunto la solicitud de permiso ('+(S.mot==='otro'?S.otro:motTxt)+') para '+per+'.\n\nUn saludo,\n'+(pf.nombre||'')};
+  if(n)toast(n+(n===1?' día apuntado':' días apuntados')+' en tu calendario');
+  const to=pf.mailTo||'';
+  openSheet('<h2>Impreso listo</h2><p>'+esc(fn)+'</p>'
+    +'<p class="note">'+(to?'<b>Enviar por correo</b> copia <b>'+esc(to)+'</b>: en Outlook mantén pulsado el campo <b>Para</b> y pega. El PDF, el asunto y el texto ya van puestos.':'Si guardas en «Mis datos» el correo al que se manda, al enviar te lo deja copiado para pegarlo en Outlook.')+'</p>'
+    +'<div class="row" style="flex-direction:column;align-items:stretch"><button class="pri" data-act="pmMail">Enviar por correo</button><button data-act="pmShare">Compartir (WhatsApp u otra app)</button><button data-act="pmSave">Guardar PDF en el móvil</button><button data-act="close">Cerrar</button></div>');
+}
+let pmFile=null,pmMail=null;
+async function pmSend(kind){
+  if(!pmFile)return;const to=(st.perfil||{}).mailTo||'';
+  if(kind==='save'||!(navigator.canShare&&navigator.canShare({files:[pmFile]}))){
+    const url=URL.createObjectURL(pmFile);const a=document.createElement('a');a.href=url;a.download=pmFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
+    if(kind==='mail'&&to){location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(pmMail.subj)+'&body='+encodeURIComponent(pmMail.body+'\n\n(Adjunta el PDF descargado: '+pmFile.name+')');}
+    else toast('PDF guardado en Descargas');return;}
+  if(kind==='mail'&&to){try{await navigator.clipboard.writeText(to);toast('Copiado '+to+': pégalo en «Para»');}catch(e){}}
+  const data=kind==='mail'?{files:[pmFile],title:pmMail.subj,text:pmMail.body}:{files:[pmFile],title:'Solicitud de permiso'};
+  try{await navigator.share(data);}catch(e){}
 }
 
 /* ---------- Rotación de 49 días ----------
@@ -1234,6 +1251,9 @@ document.addEventListener('click',e=>{
   else if(a==='pmStart'){pmOpen(editDay.d);}
   else if(a==='pmTop'){const t=new Date();pmOpen(t.getDate(),t.getFullYear(),t.getMonth());}
   else if(a==='pmGo'){pmGo();}
+  else if(a==='pmMail'){pmSend('mail');}
+  else if(a==='pmShare'){pmSend('share');}
+  else if(a==='pmSave'){pmSend('save');}
   else if(a==='pmSign'){pmRead();save();pmSignPanel();}
   else if(a==='pmNoSign'){pmRead();if(st.perfil)delete st.perfil.firma;save();pmRender();}
   else if(a==='pmPadClear'){const cv=$('pmPad');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv.dataset.used='';}
