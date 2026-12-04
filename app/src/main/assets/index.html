@@ -71,7 +71,7 @@ main{padding-block:4px 48px}
 .nav button{background:var(--card);border:1px solid var(--line);width:44px;padding:0;font-size:20px}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .dow{font-size:13px;font-weight:600;color:var(--mute);text-align:center;padding-bottom:2px}
-.day{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:max(64px,calc((100dvh - 240px) / 6));padding:6px 8px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-weight:500;transition:transform .12s}
+.day{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:var(--dh,max(64px,calc((100dvh - 240px) / 6)));padding:6px 8px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;font-weight:500;transition:transform .12s}
 .day:active{transform:scale(.96)}
 .day.out{visibility:hidden}
 .day .n{font-size:clamp(13px,1.6dvh,17px);opacity:.75}
@@ -833,7 +833,7 @@ function render(){
     const rq=reqOf(vn,ds_);
     h+='<button class="day'+(rq?' rq-'+rq:'')+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+(rq?' ('+RQ[rq][0].toLowerCase()+')':'')+'">'+(swn?'<span class="swn">⇄'+esc(swn)+'</span>':'')+(()=>{const nl=notesOf(curY,curM,d);return nl.length?'<span class="nt" title="'+esc(nl.map(x=>(x.t?x.t+' ':'')+x.txt).join(' · '))+'">'+esc(nl[0].txt)+(nl.length>1?' +'+(nl.length-1):'')+'</span>':'';})()+(rq?'<span class="rqb" title="'+RQ[rq][0]+'">'+RQ[rq][1]+'<span class="rqt"> '+RQ[rq][0]+'</span></span>':'')+'<span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(sw&&!swn?' <span class="sb" title="Cambio">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
   }
-  $('days').innerHTML=h;
+  $('days').innerHTML=h;fitDays();
   const pChip=payM?'<button class="chip pchip" data-act="payEdit">Pluses del mes <b>'+eur(payM)+'</b></button>':'';
   const list=st.types.filter(t=>cnt[t.c]).map(t=>[t.l,cnt[t.c],hex(t.col)]);
   for(const c in cnt)if(!T(c))list.push([c,cnt[c],'var(--o)']);
@@ -1358,6 +1358,12 @@ function renderNotes(){
   el.innerHTML='<h3>Notas de '+MES[curM]+'</h3><div class="disp">'+items.map(({d,n})=>'<button class="r ntr" data-ntday="'+d+'"><span><b>'+fmtD(curY,curM,d)+'</b>'+(n.t?' · '+esc(n.t):'')+'<br><small>'+esc(n.txt)+'</small></span></button>').join('')+'</div>';
 }
 
+// El mes ocupa toda la pantalla: reparte el alto disponible entre las semanas que tenga (5 o 6)
+function fitDays(){const g=$('days');if(!g||!g.children.length)return;const rows=Math.ceil(g.children.length/7);
+  const top=g.getBoundingClientRect().top+window.scrollY;const gap=parseFloat(getComputedStyle(g).rowGap)||6;
+  const avail=(window.visualViewport?window.visualViewport.height:window.innerHeight)-top-10;
+  g.style.setProperty('--dh',Math.max(64,Math.floor((avail-gap*(rows-1))/rows))+'px');}
+addEventListener('resize',()=>{clearTimeout(fitDays.t);fitDays.t=setTimeout(fitDays,120);});
 function editDay(d){
   noteAdd.editing=null;
   const mo=monthOf(viewName(),key(curY,curM));const c=mo.days[d]||'';const o=mo.sh?(mo.orig[d]||''):null;
@@ -1512,7 +1518,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='5 dic, 00:21';
+const APP_BUILD='5 dic, 00:23';
 async function forceUpdate(){
   const b=$('updBtn');if(b){b.disabled=true;b.textContent='Buscando…';}
   try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const txt=await r.text();
