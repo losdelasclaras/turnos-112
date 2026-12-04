@@ -120,7 +120,7 @@ main{padding-block:4px 48px}
 .sum{margin-top:28px}
 .bkfirst{margin-top:16px;font-size:15px}.lnkl{text-decoration:underline;cursor:pointer;font-weight:600}
 .fld{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}.fld span{display:flex;flex-direction:column;font-weight:600}.fld small{font-weight:400;color:var(--mute);font-size:13px}.fld input{width:7em;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 10px;font-size:16px;text-align:right;background:var(--bg);color:var(--ink)}
-.pmf[hidden]{display:none}.pmf{display:block;margin:6px 0;font-size:14px;font-weight:600}.pmf input{margin-top:4px;font-weight:400}.pmmot{display:grid;gap:6px;font-size:15px}.pmmot label{display:flex;gap:8px;align-items:center}.pmrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;font-size:14px}.pmrow input[type=date]{flex:1;min-width:8.5em}.pmfirma{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.pmfirma img{height:56px;background:#fff;border:1px solid var(--line);border-radius:8px}.pmchk{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}
+.pmf[hidden]{display:none}.pmf{display:block;margin:6px 0;font-size:14px;font-weight:600}.pmf input{margin-top:4px;font-weight:400}.pmmot{display:grid;gap:6px;font-size:15px}.pmmot label{display:flex;gap:8px;align-items:center}.pmrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;font-size:14px}.pmgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 3.6em;gap:6px;align-items:center;margin:4px 0 8px}.pmgrid>span{font-size:13px;font-weight:600;color:var(--mute)}.pmgrid input{width:100%;min-width:0;font-size:15px!important;padding:0 6px!important}.pmgrid input:not([type]){text-align:center}.pmfirma{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.pmfirma img{height:56px;background:#fff;border:1px solid var(--line);border-radius:8px}.pmchk{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}
 .verline{text-align:center;color:var(--mute);font-size:13px;margin:28px 0 12px}.verline .lnk{font-weight:600}
 .day.rq-p,.day.rq-c,.day.rq-d{outline-offset:-5px}.day.rq-p{outline:2.5px dashed currentColor}.day.rq-c{outline:2.5px solid currentColor}.day.rq-d{outline:2.5px dotted currentColor;opacity:.75}
 .day .rqb{order:1;align-self:flex-start;display:inline-flex;align-items:center;gap:2px;margin-top:3px;height:17px;padding:0 5px;border-radius:9px;font:700 10.5px/1 Barlow,sans-serif;background:#ffc000;color:#2a1d00;white-space:nowrap;max-width:100%;overflow:hidden}.day .n{order:0}@media(max-width:600px){.day .rqb .rqt{display:none}.day .rqb{font-size:12px;height:18px;padding:0 6px}}
@@ -194,7 +194,11 @@ main{padding-block:4px 48px}
 .empty .btn{background:var(--ink);color:var(--bg)}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9;padding:12px}
 .sheet.on{display:flex}
-.panel{background:var(--card);color:var(--ink);border-radius:18px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:20px}
+.panel{background:var(--card);color:var(--ink);border-radius:18px;width:min(720px,100%);max-height:94vh;min-height:min(70vh,640px);overflow:auto;padding:20px;display:flex;flex-direction:column}
+.panel>.row:last-child{position:sticky;bottom:-20px;margin:auto -20px -20px;padding:12px 20px calc(14px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:2}
+.panel .agenda{flex:1}
+.ag-f input#ntTxt{min-height:52px;font-size:17px}
+@media(max-width:700px){.sheet{padding:0;align-items:stretch}.panel{width:100%;max-height:none;height:100dvh;min-height:100dvh;border-radius:0;padding:calc(18px + env(safe-area-inset-top)) 18px 20px}.panel>.row:last-child{margin:auto -18px -20px;padding:12px 18px calc(14px + env(safe-area-inset-bottom))}.panel h2{font-size:30px}}
 .panel h2{font:700 26px/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px}
 .panel p{margin:0 0 14px;color:var(--mute)}
 .search{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;margin-bottom:10px}
@@ -539,7 +543,7 @@ function pmRender(){
     +'<label class="pmf">Correo al que se manda (opcional)<input id="pmMail" type="email" inputmode="email" '+inp+' value="'+esc(pf.mailTo||'')+'" placeholder="supervision@…" autocomplete="off"></label>';
   h+='<h3>Motivo</h3><div class="pmmot">'+PM_MOT.map(m=>'<label><input type="radio" name="pmMot" value="'+m[0]+'"'+(S.mot===m[0]?' checked':'')+'> '+esc(m[1])+'</label>').join('')+'</div>'
     +'<label class="pmf" id="pmOtroW"'+(S.mot==='otro'?'':' hidden')+'>Indica el motivo<input id="pmOtro" '+inp+' value="'+esc(S.otro)+'"></label>';
-  h+='<h3>Período</h3>'+S.rows.map((r,i)=>'<div class="pmrow"><span>Del</span><input type="date" id="pmD'+i+'" '+sm+' value="'+r.del+'"><span>al</span><input type="date" id="pmA'+i+'" '+sm+' value="'+r.al+'"><span>Turno</span><input id="pmT'+i+'" '+sm+' size="3" maxlength="6" value="'+esc(r.t)+'"></div>').join('')
+  h+='<h3>Período</h3><div class="pmgrid"><span>Del</span><span>Al</span><span>Turno</span>'+S.rows.map((r,i)=>'<input type="date" id="pmD'+i+'" '+sm+' value="'+r.del+'" aria-label="Del"><input type="date" id="pmA'+i+'" '+sm+' value="'+r.al+'" aria-label="Al"><input id="pmT'+i+'" '+sm+' maxlength="6" value="'+esc(r.t)+'" aria-label="Turno">').join('')+'</div>'
     +'<label class="pmf">Horas o días laborales (opcional)<input id="pmHd" '+inp+' value="'+esc(S.hd)+'"></label>';
   h+='<h3>Lugar, fecha y firma</h3><div style="display:flex;gap:8px"><label class="pmf" style="flex:1">Lugar<input id="pmLug" '+inp+' value="'+esc(S.lugar)+'"></label><label class="pmf" style="flex:1">Fecha<input type="date" id="pmFec" '+inp+' value="'+S.fecha+'"></label></div>'
     +'<div class="pmfirma">'+(pf.firma?'<img src="'+pf.firma+'" alt="Tu firma"><button data-act="pmSign">Cambiar firma</button><button data-act="pmNoSign">Quitar</button>':'<span>Sin firma: el impreso sale para firmar a mano.</span><button data-act="pmSign">Firmar con el dedo</button>')+'</div>';
@@ -1508,7 +1512,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='5 dic, 00:19';
+const APP_BUILD='5 dic, 00:21';
 async function forceUpdate(){
   const b=$('updBtn');if(b){b.disabled=true;b.textContent='Buscando…';}
   try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const txt=await r.text();
