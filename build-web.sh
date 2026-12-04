@@ -6,6 +6,7 @@ s=open('web/src.html').read()
 import re; p=re.sub(r"if\(typeof module.*\n?","",open('web/parse.js').read())
 html=s.replace('/*PARSE*/',p)
 cdn='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'
-open('index.html','w').write(html.replace(cdn,'vendor/'))
-open('app/src/main/assets/index.html','w').write(html.replace(cdn,''))
+cdn2='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/'
+open('index.html','w').write(html.replace(cdn,'vendor/').replace(cdn2,'vendor/'))
+open('app/src/main/assets/index.html','w').write(html.replace(cdn,'').replace(cdn2,''))
 PY

@@ -120,6 +120,7 @@ main{padding-block:4px 48px}
 .sum{margin-top:28px}
 .bkfirst{margin-top:16px;font-size:15px}.lnkl{text-decoration:underline;cursor:pointer;font-weight:600}
 .fld{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}.fld span{display:flex;flex-direction:column;font-weight:600}.fld small{font-weight:400;color:var(--mute);font-size:13px}.fld input{width:7em;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 10px;font-size:16px;text-align:right;background:var(--bg);color:var(--ink)}
+.pmf[hidden]{display:none}.pmf{display:block;margin:6px 0;font-size:14px;font-weight:600}.pmf input{margin-top:4px;font-weight:400}.pmmot{display:grid;gap:6px;font-size:15px}.pmmot label{display:flex;gap:8px;align-items:center}.pmrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;font-size:14px}.pmrow input[type=date]{flex:1;min-width:8.5em}.pmfirma{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.pmfirma img{height:56px;background:#fff;border:1px solid var(--line);border-radius:8px}.pmchk{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}
 .bk p{margin:4px 0 10px;color:var(--mut,#666)}.bk .row{justify-content:flex-start}.bk .row label.btn{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.bk .old{color:#b45309}.lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}.pchip{cursor:pointer;font:inherit;color:inherit}
 .bk .lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
 .sum h3{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
@@ -350,6 +351,123 @@ function allNames(){
   const ks=Object.keys(st.sheets).sort().reverse();
   for(const k of ks)for(const p of st.sheets[k].people){const n=norm(p.name);if(!seen.has(n))seen.set(n,{name:p.name,months:0});seen.get(n).months++;}
   return [...seen.values()];
+}
+
+/* ---------- Impreso de permisos y licencias (Unidad de Coordinación del P.M. de At. a Urgencias y Emergencias Sanitarias) ----------
+   Los datos personales (nombre, DNI, destino, firma) se guardan solo en este móvil (st.perfil) y no van en «Pasar el cuadrante». */
+const JSPDF_URL='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';
+function loadJsPDF(){if(window.jspdf)return Promise.resolve();return new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=JSPDF_URL;sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});}
+const PM_MOT=[['vac','Vacaciones','V'],['ld','Permiso de libre disposición','LD'],['va','Vacación por antigüedad (VA)','VA'],['bs','B.S.','BS'],['mat','Licencia por matrimonio'],['tras','Traslado de domicilio'],['enf','Enfermedad grave/fallecimiento familiar'],['iqa','Intervención quirúrgica ambulatoria'],['exa','Exámenes'],['otro','Otro motivo']];
+let pmState=null;
+const isoD=(y,m,d)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+const esD=iso=>{if(!iso)return '';const [y,m,d]=iso.split('-');return d+'/'+m+'/'+y;};
+function shiftLetter(c){return ['M','T','N'].includes(c)?c:'';}
+function pmOpen(d){
+  const pf=st.perfil||{};const name=viewName();const mo=monthOf(name,key(curY,curM));const c=mo.days[d]||'';
+  const iso=isoD(curY,curM,d);
+  const pre={V:'vac',LD:'ld',VA:'va',BS:'bs'}[c]||pmState&&pmState.mot||'';
+  pmState={mot:pre,otro:'',rows:[{del:iso,al:iso,t:shiftLetter(mo.orig[d]||c)},{del:'',al:'',t:''},{del:'',al:'',t:''}],hd:'',lugar:pf.lugar||'La Morgal',fecha:isoD(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()),mark:true};
+  pmRender();
+}
+function pmRender(){
+  const pf=st.perfil||{};const S=pmState;const inp='style="width:100%;min-height:42px;border-radius:10px;border:1px solid var(--line);padding:0 10px;font-size:16px;background:var(--bg);color:var(--ink)"';
+  const sm='style="min-height:40px;border-radius:10px;border:1px solid var(--line);padding:0 6px;font-size:15px;background:var(--bg);color:var(--ink)"';
+  let h='<h2>Pedir permiso</h2><p class="note">Se genera el impreso de <b>Concesión de permisos y licencias</b> en PDF. Tus datos se guardan solo en este móvil.</p>';
+  h+='<h3>Mis datos</h3><label class="pmf">Apellidos y nombre<input id="pmNom" '+inp+' value="'+esc(pf.nombre||'')+'" autocomplete="name"></label>'
+    +'<div style="display:flex;gap:8px"><label class="pmf" style="flex:1">DNI<input id="pmDni" '+inp+' value="'+esc(pf.dni||'')+'" autocomplete="off"></label><label class="pmf" style="flex:1">Destino<input id="pmDes" '+inp+' value="'+esc(pf.destino||'SAMU CCU')+'"></label></div>';
+  h+='<h3>Motivo</h3><div class="pmmot">'+PM_MOT.map(m=>'<label><input type="radio" name="pmMot" value="'+m[0]+'"'+(S.mot===m[0]?' checked':'')+'> '+esc(m[1])+'</label>').join('')+'</div>'
+    +'<label class="pmf" id="pmOtroW"'+(S.mot==='otro'?'':' hidden')+'>Indica el motivo<input id="pmOtro" '+inp+' value="'+esc(S.otro)+'"></label>';
+  h+='<h3>Período</h3>'+S.rows.map((r,i)=>'<div class="pmrow"><span>Del</span><input type="date" id="pmD'+i+'" '+sm+' value="'+r.del+'"><span>al</span><input type="date" id="pmA'+i+'" '+sm+' value="'+r.al+'"><span>Turno</span><input id="pmT'+i+'" '+sm+' size="3" maxlength="6" value="'+esc(r.t)+'"></div>').join('')
+    +'<label class="pmf">Horas o días laborales (opcional)<input id="pmHd" '+inp+' value="'+esc(S.hd)+'"></label>';
+  h+='<h3>Lugar, fecha y firma</h3><div style="display:flex;gap:8px"><label class="pmf" style="flex:1">Lugar<input id="pmLug" '+inp+' value="'+esc(S.lugar)+'"></label><label class="pmf" style="flex:1">Fecha<input type="date" id="pmFec" '+inp+' value="'+S.fecha+'"></label></div>'
+    +'<div class="pmfirma">'+(pf.firma?'<img src="'+pf.firma+'" alt="Tu firma"><button data-act="pmSign">Cambiar firma</button><button data-act="pmNoSign">Quitar</button>':'<span>Sin firma: el impreso sale para firmar a mano.</span><button data-act="pmSign">Firmar con el dedo</button>')+'</div>';
+  h+='<label class="pmchk"><input type="checkbox" id="pmMark"'+(S.mark?' checked':'')+'> Apuntarlo en mi calendario (vacaciones, LD, VA o B.S.)</label>';
+  h+='<div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="pmGo">Crear PDF</button></div>';
+  openSheet(h);
+  for(const r of document.querySelectorAll('input[name=pmMot]'))r.addEventListener('change',()=>{$('pmOtroW').hidden=r.value!=='otro'||!r.checked;});
+}
+function pmRead(){
+  const S=pmState;const v=id=>($(id)?$(id).value.trim():'');const r=document.querySelector('input[name=pmMot]:checked');
+  S.mot=r?r.value:'';S.otro=v('pmOtro');S.hd=v('pmHd');S.lugar=v('pmLug');S.fecha=v('pmFec');S.mark=$('pmMark')?$('pmMark').checked:false;
+  S.rows=[0,1,2].map(i=>({del:v('pmD'+i),al:v('pmA'+i)||v('pmD'+i),t:v('pmT'+i)}));
+  st.perfil={...(st.perfil||{}),nombre:v('pmNom'),dni:v('pmDni').toUpperCase(),destino:v('pmDes'),lugar:S.lugar};
+}
+function pmMarkCal(code){
+  const name=viewName();let n=0;
+  for(const r of pmState.rows){if(!r.del)continue;let d=new Date(r.del+'T12:00');const e=new Date((r.al||r.del)+'T12:00');
+    while(d<=e){const y=d.getFullYear(),m=d.getMonth(),dd=d.getDate();const k=key(y,m);const mo=monthOf(name,k);const c=mo.days[dd]||'';
+      if(isW(c)&&c!==code){setEdit(name,k,dd,(mo.orig[dd]||'')===code?undefined:code);n++;}
+      d.setDate(d.getDate()+1);}}
+  return n;
+}
+async function pmPDF(){
+  await loadJsPDF();const {jsPDF}=window.jspdf;const S=pmState,pf=st.perfil||{};
+  const doc=new jsPDF({unit:'mm',format:'a4'});const L=14,R=196,W=R-L;const ink=[20,40,120];
+  const box=(y1,y2)=>{doc.setDrawColor(0);doc.setLineWidth(0.3);doc.rect(L,y1,W,y2-y1);};
+  const t=(x,y,s,o)=>{doc.text(Array.isArray(s)?s:String(s),x,y,o||{});};
+  const ul=(x,y,s)=>{t(x,y,s);const w=doc.getTextWidth(s.replace(/:$/,''));doc.setLineWidth(0.2);doc.line(x,y+0.8,x+w,y+0.8);};
+  const val=(x,y,s,sz)=>{if(!s)return;doc.setTextColor(...ink);doc.setFont('helvetica','normal');doc.setFontSize(sz||12);t(x,y,s);doc.setTextColor(0);doc.setFontSize(11);};
+  const cb=(x,y,on)=>{doc.setLineWidth(0.3);doc.rect(x,y-3.8,5,4.6);if(on){doc.setDrawColor(...ink);doc.setLineWidth(0.5);doc.line(x+0.6,y-3.2,x+4.4,y+0.2);doc.line(x+4.4,y-3.2,x+0.6,y+0.2);doc.setDrawColor(0);}};
+  doc.setFont('helvetica','normal');doc.setFontSize(12);
+  box(10,27);t(105,16.5,'CONCESIÓN DE PERMISOS Y LICENCIAS',{align:'center'});doc.setFont('helvetica','bold');doc.setFontSize(11);
+  t(105,23.5,'-Unidad de Coordinación del P.M de At. A Urgencias y Emergencias Sanitarias -',{align:'center'});doc.setFont('helvetica','normal');
+  // 1
+  box(31,56);ul(L+3,37.5,'1. Datos de la persona solicitante:');t(L+3,45,'Apellidos y nombre:');val(L+40,45,pf.nombre);
+  t(140,45,'DNI');val(148,45,pf.dni);t(L+3,52.5,'Destino:');val(L+22,52.5,pf.destino);
+  // 2
+  box(60,104);ul(L+3,66.5,'2. Motivo de la solicitud:');
+  const mot=S.mot;const otroTxt=mot==='va'?'V.A.':mot==='bs'?'B.S.':mot==='otro'?S.otro:'';
+  const left=[['vac','Vacaciones'],['ld','Permiso de libre disposición'],['mat','Licencia por matrimonio'],['tras','Traslado de domicilio'],['_o','Otro motivo, indicar:']];
+  left.forEach((m,i)=>{const y=74+i*7;cb(L+4,y,m[0]==='_o'?!!otroTxt:mot===m[0]);t(L+12,y,m[1]);});
+  if(otroTxt){val(L+60,102-2.5,otroTxt);}doc.setLineWidth(0.2);doc.line(L+56,101,L+110,101);
+  [['enf','Enfermedad grave/fallecimiento familiar'],['iqa','Intervención quirúrgica ambulatoria'],['exa','Exámenes']].forEach((m,i)=>{const y=74+i*7;cb(110,y,mot===m[0]);t(118,y,m[1]);});
+  // 3
+  box(108,140);ul(L+3,114.5,'3. Período solicitado:');
+  S.rows.forEach((r,i)=>{const y=122+i*7;t(L+6,y,'Del');t(L+52,y,'al');t(L+95,y,'Turno');doc.setLineWidth(0.15);doc.setLineDashPattern([0.4,0.8],0);
+    doc.line(L+14,y+0.6,L+50,y+0.6);doc.line(L+57,y+0.6,L+93,y+0.6);doc.line(L+107,y+0.6,L+122,y+0.6);doc.setLineDashPattern([],0);
+    if(r.del){val(L+16,y-0.6,esD(r.del),11);val(L+59,y-0.6,esD(r.al||r.del),11);val(L+109,y-0.6,r.t,11);}});
+  t(L+125,122,'Horas  o  Días laborales');if(S.hd)val(L+125,129,S.hd,11);
+  // 4 y 5
+  box(144,180);ul(L+3,150.5,'4. Lugar y fecha de la solicitud:');ul(110,150.5,'5. Firma de la persona solicitante:');
+  const f=S.fecha?new Date(S.fecha+'T12:00'):null;
+  t(L+3,175,'En');val(L+10,175,S.lugar||'',12);t(L+44,175,', a');if(f){val(L+52,175,String(f.getDate()));val(L+72,175,MES[f.getMonth()].toLowerCase());val(L+100,175,String(f.getFullYear()));}
+  t(L+62,175,'de');t(L+92,175,f?'':'202');
+  if(pf.firma){try{doc.addImage(pf.firma,'PNG',118,153,62,24);}catch(e){}}
+  // 6 y 7
+  box(184,222);ul(L+3,190.5,'6. Informe del superior inmediato:');t(L+3,197,'Vista la presente solicitud y considerando');t(L+3,203,'las causas alegadas, se informa:');
+  cb(L+8,210,false);t(L+15,210,'Favorablemente');cb(L+8,217,false);t(L+15,217,'Desfavorablemente');
+  ul(118,190.5,'7. Motivos del informe desfavorable:');t(118,212,'Fdo:');t(118,219,'En  La Morgal  a          de                        202');
+  // 8
+  box(226,258);ul(L+3,232.5,'8. Resolución:');doc.setFontSize(10.5);t(L+3,239,'Vista la solicitud formulada por el interesado y el informe emitido por el superior inmediato, esta Dirección ha');
+  doc.setFontSize(11);t(L+3,245,'resuelto:');cb(L+3,251.5,false);t(L+10,251.5,'Autorizar');cb(L+45,251.5,false);t(L+52,251.5,'Denegar. Motivo:');
+  doc.setFontSize(10);t(L+3,256.5,'El permiso/licencia solicitado, DEBIENDO JUSTIFICAR DOCUMENTALMENTE en su caso las causas alegadas.');
+  // 9
+  box(262,286);doc.setFontSize(9.5);
+  const rec=doc.splitTextToSize('9. Recursos. Contra esta Resolución, podrá interponer RECURSO DE ALZADA en el plazo de UN MES ante el Consejero de Sanidad, de conformidad con los art. 121 y 122 de la Ley 39/2015, de 1 de octubre, de Procedimiento Administrativo Común de las Administraciones Públicas, en relación con el art. 27.2 de la Ley 2/1995, de 13 de marzo, de Régimen Jurídico de la Administración del Principado de Asturias.',W-6);
+  t(L+3,267.5,rec);
+  return doc;
+}
+function pmSignPanel(){
+  openSheet('<h2>Tu firma</h2><p class="note">Firma con el dedo dentro del recuadro. Se guarda solo en este móvil.</p><canvas id="pmPad" width="900" height="300" style="width:100%;aspect-ratio:3/1;background:#fff;border:1px solid var(--line);border-radius:12px;touch-action:none"></canvas><div class="row"><button data-act="pmPadClear">Borrar</button><button data-act="pmBack">Cancelar</button><button class="pri" data-act="pmPadSave">Guardar firma</button></div>');
+  const cv=$('pmPad'),cx=cv.getContext('2d');cx.lineWidth=5;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#14287a';let dn=false;cv.dataset.used='';
+  const pt=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];};
+  cv.addEventListener('pointerdown',e=>{dn=true;cv.setPointerCapture(e.pointerId);const [x,y]=pt(e);cx.beginPath();cx.moveTo(x,y);cv.dataset.used='1';});
+  cv.addEventListener('pointermove',e=>{if(!dn)return;const [x,y]=pt(e);cx.lineTo(x,y);cx.stroke();});
+  const up=()=>{dn=false;};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+}
+async function pmGo(){
+  pmRead();const S=pmState,pf=st.perfil;
+  if(!pf.nombre){toast('Pon tu nombre y apellidos');return;}
+  if(!S.mot){toast('Elige el motivo');return;}
+  if(S.mot==='otro'&&!S.otro){toast('Indica el motivo');return;}
+  if(!S.rows[0].del){toast('Pon la fecha del permiso');return;}
+  let doc;try{doc=await pmPDF();}catch(e){toast('No se pudo crear el PDF. Abre la app con conexión una vez y vuelve a probar.');return;}
+  const code={vac:'V',ld:'LD',va:'VA',bs:'BS'}[S.mot];let n=0;if(S.mark&&code)n=pmMarkCal(code);
+  save();render();
+  const fn='permiso-'+(S.rows[0].del||'')+'.pdf';const file=new File([doc.output('blob')],fn,{type:'application/pdf'});
+  closeSheet();if(n)toast(n+(n===1?' día apuntado':' días apuntados')+' en tu calendario');
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Solicitud de permiso'});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+  const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
 }
 
 /* ---------- Rotación de 49 días ----------
@@ -1059,7 +1177,7 @@ function editDay(d){
   noteAdd.editing=null;
   const mo=monthOf(viewName(),key(curY,curM));const c=mo.days[d]||'';const o=mo.sh?(mo.orig[d]||''):null;
   const lab=x=>{const t=T(x);return t?t.l:(x||'libre');};
-  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+notesHtml(d)+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small><button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
+  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+notesHtml(d)+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small><button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+(isMe()?'<button data-act="pmStart">Pedir permiso</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
   editDay.d=d;
 }
 
@@ -1106,6 +1224,13 @@ document.addEventListener('click',e=>{
   else if(a==='stopbrush'){brush=null;render();}
   else if(a==='swapNew'){swapPanel(editDay.d);}
   else if(a==='wzStart'){swapWizard(editDay.d);}
+  else if(a==='pmStart'){pmOpen(editDay.d);}
+  else if(a==='pmGo'){pmGo();}
+  else if(a==='pmSign'){pmRead();save();pmSignPanel();}
+  else if(a==='pmNoSign'){pmRead();if(st.perfil)delete st.perfil.firma;save();pmRender();}
+  else if(a==='pmPadClear'){const cv=$('pmPad');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv.dataset.used='';}
+  else if(a==='pmBack'){pmRender();}
+  else if(a==='pmPadSave'){const cv=$('pmPad');if(!cv.dataset.used){toast('Firma dentro del recuadro');return;}st.perfil=st.perfil||{};st.perfil.firma=cv.toDataURL('image/png');save();pmRender();}
   else if(a==='wzGo'){wizApply();}
   else if(a==='wzNext'){wizConfirm();}
   else if(a==='noteAdd'){noteAdd();}
