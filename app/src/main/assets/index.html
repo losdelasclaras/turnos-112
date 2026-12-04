@@ -268,7 +268,10 @@ main{padding-block:4px 48px}
     <div class="months" id="months"></div>
   </section>
   <section class="sum bk" id="copia" hidden>
-    <h3>Copia de seguridad</h3>
+    <h3>Pedir permiso o licencia</h3>
+    <p>Rellena el impreso de Concesión de permisos y licencias con tus datos y te lo da en PDF para mandar o imprimir. También lo tienes al tocar un día.</p>
+    <div class="row"><button class="pri" id="pmTop">Pedir permiso</button></div>
+    <h3 style="margin-top:22px">Copia de seguridad</h3>
     <p>Guarda en un archivo tus turnos, cambios, notas y festivos. Con él puedes recuperarlo todo si borras datos o cambias de móvil.</p>
     <div class="row"><button class="pri" id="bkSave">Guardar copia</button><label class="btn">Restaurar copia<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label></div>
     <p id="bkInfo"></p>
@@ -506,9 +509,10 @@ let pmState=null;
 const isoD=(y,m,d)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
 const esD=iso=>{if(!iso)return '';const [y,m,d]=iso.split('-');return d+'/'+m+'/'+y;};
 function shiftLetter(c){return ['M','T','N'].includes(c)?c:'';}
-function pmOpen(d){
-  const pf=st.perfil||{};const name=viewName();const mo=monthOf(name,key(curY,curM));const c=mo.days[d]||'';
-  const iso=isoD(curY,curM,d);
+function pmOpen(d,y,m){
+  if(y==null){y=curY;m=curM;}
+  const pf=st.perfil||{};const name=st.me||viewName();const mo=monthOf(name,key(y,m));const c=mo.days[d]||'';
+  const iso=isoD(y,m,d);
   const pre={V:'vac',LD:'ld',VA:'va',BS:'bs'}[c]||pmState&&pmState.mot||'';
   pmState={mot:pre,otro:'',rows:[{del:iso,al:iso,t:shiftLetter(mo.orig[d]||c)},{del:'',al:'',t:''},{del:'',al:'',t:''}],hd:'',lugar:pf.lugar||'La Morgal',fecha:isoD(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()),mark:true};
   pmRender();
@@ -1369,6 +1373,7 @@ document.addEventListener('click',e=>{
   else if(a==='swapNew'){swapPanel(editDay.d);}
   else if(a==='wzStart'){swapWizard(editDay.d);}
   else if(a==='pmStart'){pmOpen(editDay.d);}
+  else if(a==='pmTop'){const t=new Date();pmOpen(t.getDate(),t.getFullYear(),t.getMonth());}
   else if(a==='pmGo'){pmGo();}
   else if(a==='pmSign'){pmRead();save();pmSignPanel();}
   else if(a==='pmNoSign'){pmRead();if(st.perfil)delete st.perfil.firma;save();pmRender();}
