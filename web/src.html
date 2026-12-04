@@ -122,6 +122,11 @@ main{padding-block:4px 48px}
 .fld{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0}.fld span{display:flex;flex-direction:column;font-weight:600}.fld small{font-weight:400;color:var(--mute);font-size:13px}.fld input{width:7em;min-height:44px;border-radius:10px;border:1px solid var(--line);padding:0 10px;font-size:16px;text-align:right;background:var(--bg);color:var(--ink)}
 .pmf[hidden]{display:none}.pmf{display:block;margin:6px 0;font-size:14px;font-weight:600}.pmf input{margin-top:4px;font-weight:400}.pmmot{display:grid;gap:6px;font-size:15px}.pmmot label{display:flex;gap:8px;align-items:center}.pmrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0;font-size:14px}.pmrow input[type=date]{flex:1;min-width:8.5em}.pmfirma{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.pmfirma img{height:56px;background:#fff;border:1px solid var(--line);border-radius:8px}.pmchk{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:14px}
 .verline{text-align:center;color:var(--mute);font-size:13px;margin:28px 0 12px}.verline .lnk{font-weight:600}
+.day.rq-p,.day.rq-c,.day.rq-d{outline-offset:-5px}.day.rq-p{outline:2.5px dashed currentColor}.day.rq-c{outline:2.5px solid currentColor}.day.rq-d{outline:2.5px dotted currentColor;opacity:.75}
+.day .rqb{position:absolute;left:5px;bottom:5px;font-size:14px;font-weight:800;line-height:1;padding:1px 3px;border-radius:5px;background:rgba(255,255,255,.85);color:#14201b}
+.day.rq-c .rqb{background:#1f8f4e;color:#fff}.day.rq-d .rqb{background:#c0392b;color:#fff}
+.rqbox{margin:12px 0;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.rqbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rqbtns button{min-height:38px;padding:0 12px;border-radius:999px}.rqnow{font-weight:700}
+.rqsum{margin:10px 0 0;font-size:14px}
 .bk p{margin:4px 0 10px;color:var(--mut,#666)}.bk .row{justify-content:flex-start}.bk .row label.btn{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.bk .old{color:#b45309}.lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}.pchip{cursor:pointer;font:inherit;color:inherit}
 .bk .lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}
 .sum h3{font:700 22px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
@@ -358,6 +363,12 @@ function allNames(){
   return [...seen.values()];
 }
 
+/* ---------- Estado de los permisos: pedido / concedido / denegado ---------- */
+const RQ={p:['Pedido','⏳'],c:['Concedido','✓'],d:['Denegado','✗']};
+function reqOf(name,ds){return ((st.req||{})[norm(name)]||{})[ds]||'';}
+function setReq(name,ds,v){const p=norm(name);st.req=st.req||{};const R=st.req[p]??={};if(v)R[ds]=v;else delete R[ds];if(!Object.keys(R).length)delete st.req[p];}
+function reqList(name,y){const R=(st.req||{})[norm(name)]||{};return Object.keys(R).filter(k=>!y||k.startsWith(y+'-')).sort().map(k=>({ds:k,v:R[k]}));}
+
 /* ---------- Impreso de permisos y licencias (Unidad de Coordinación del P.M. de At. a Urgencias y Emergencias Sanitarias) ----------
    Los datos personales (nombre, DNI, destino, firma) se guardan solo en este móvil (st.perfil) y no van en «Pasar el cuadrante». */
 const JSPDF_URL='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js';
@@ -404,6 +415,7 @@ function pmMarkCal(code){
   for(const r of pmState.rows){if(!r.del)continue;let d=new Date(r.del+'T12:00');const e=new Date((r.al||r.del)+'T12:00');
     while(d<=e){const y=d.getFullYear(),m=d.getMonth(),dd=d.getDate();const k=key(y,m);const mo=monthOf(name,k);const c=mo.days[dd]||'';
       if(isW(c)&&c!==code){setEdit(name,k,dd,(mo.orig[dd]||'')===code?undefined:code);n++;}
+      if((isW(c)||c===code)&&!reqOf(name,isoD(y,m,dd)))setReq(name,isoD(y,m,dd),'p');
       d.setDate(d.getDate()+1);}}
   return n;
 }
@@ -670,7 +682,8 @@ function render(){
     const c=mo.days[d]||'';if(c)cnt[c]=(cnt[c]||0)+1;const t=T(c);
     const today=d===now.getDate()&&curM===now.getMonth()&&curY===now.getFullYear();
     const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);const fk=festKind(curY,curM,d,c);if(fk)(fcnt[fk]=(fcnt[fk]||0)+1);{const pv=payOf(curY,curM,d,c);if(pv)payM+=pv[1];}const ds_=k+'-'+String(d).padStart(2,'0');const swo=swapsOf().find(s=>s.date===ds_||s.back===ds_);const sw=!!swo;const swn=swo&&swo.with?cap(String(swo.with).toLowerCase().split(/\s+/)[0]):'';
-    h+='<button class="day'+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+'">'+(swn?'<span class="swn">⇄'+esc(swn)+'</span>':'')+(()=>{const nl=notesOf(curY,curM,d);return nl.length?'<span class="nt" title="'+esc(nl.map(x=>(x.t?x.t+' ':'')+x.txt).join(' · '))+'">'+esc(nl[0].txt)+(nl.length>1?' +'+(nl.length-1):'')+'</span>':'';})()+'<span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(sw&&!swn?' <span class="sb" title="Cambio">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
+    const rq=reqOf(vn,ds_);
+    h+='<button class="day'+(rq?' rq-'+rq:'')+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ed?' (cambiado)':'')+(rq?' ('+RQ[rq][0].toLowerCase()+')':'')+'">'+(rq?'<span class="rqb" title="'+RQ[rq][0]+'">'+RQ[rq][1]+'</span>':'')+(swn?'<span class="swn">⇄'+esc(swn)+'</span>':'')+(()=>{const nl=notesOf(curY,curM,d);return nl.length?'<span class="nt" title="'+esc(nl.map(x=>(x.t?x.t+' ':'')+x.txt).join(' · '))+'">'+esc(nl[0].txt)+(nl.length>1?' +'+(nl.length-1):'')+'</span>':'';})()+'<span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(sw&&!swn?' <span class="sb" title="Cambio">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
   }
   $('days').innerHTML=h;
   const pChip=payM?'<button class="chip pchip" data-act="payEdit">Pluses del mes <b>'+eur(payM)+'</b></button>':'';
@@ -991,7 +1004,8 @@ function renderDays(){
   const types=['V','LD','VA','BS'].map(T).filter(Boolean);
   const rows=types.map(t=>{const u=usedOf(name,y,t.c);const have=al[t.c];const left=have!=null&&have!==''?have-u.n:null;
     return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Tengo<input type="number" min="0" max="400" step="1" inputmode="numeric" data-allow="'+esc(t.c)+'" value="'+(have??'')+'" placeholder="—"></label><span class="du">'+u.n+' usados'+(u.skip?'<small>'+u.skip+' sobre turno</small>':'')+'</span><span class="dq '+(left==null?'':left<0?'neg':left===0?'zero':'pos')+'">'+(left==null?'':left<0?'Te pasas '+(-left):'Quedan '+left)+'</span></div>';}).join('');
-  el.innerHTML='<h3>Mis días de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Vacaciones (22) y libre disposición (6) vienen puestos. Los de antigüedad y los adicionales los pone cada uno a principio de año. Para planificar vacaciones, elige el tipo en la paleta y pinta los días: verás cuántos te quedan y qué turnos te saltas.</p><div class="dias">'+rows+'</div>';
+  el.innerHTML='<h3>Mis días de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Vacaciones (22) y libre disposición (6) vienen puestos. Los de antigüedad y los adicionales los pone cada uno a principio de año. Para planificar vacaciones, elige el tipo en la paleta y pinta los días: verás cuántos te quedan y qué turnos te saltas.</p><div class="dias">'+rows+'</div>'+(()=>{const L=reqList(name,y);if(!L.length)return '';const n=k=>L.filter(x=>x.v===k).length;const pend=L.filter(x=>x.v==='p').map(x=>{const [,mm,dd]=x.ds.split('-');return +dd+' '+MES[+mm-1].slice(0,3).toLowerCase();});
+      return '<p class="rqsum">⏳ <b>'+n('p')+'</b> pedidos sin respuesta'+(pend.length?' ('+pend.slice(0,8).join(', ')+(pend.length>8?'…':'')+')':'')+' · ✓ <b>'+n('c')+'</b> concedidos'+(n('d')?' · ✗ <b>'+n('d')+'</b> denegados':'')+'</p>';})();
 }
 function brushInfo(){
   if(!brush||working(brush))return '';
@@ -1202,6 +1216,11 @@ function editDay(d){
   const lab=x=>{const t=T(x);return t?t.l:(x||'libre');};
   openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+notesHtml(d)+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small><button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+(isMe()?'<button data-act="pmStart">Pedir permiso</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
   editDay.d=d;
+  if(isMe()){const ds=dsOf(curY,curM,d);const cur=reqOf(viewName(),ds);
+    if(cur||(c&&!isW(c))){const pn=$('panel');const rows=pn.querySelectorAll('.row');const last=rows[rows.length-1];
+      const div=document.createElement('div');div.className='rqbox';
+      div.innerHTML='<b>Estado del permiso</b>'+(cur?' · ahora: <span class="rqnow rq-'+cur+'">'+RQ[cur][1]+' '+RQ[cur][0]+'</span>':'')+'<div class="rqbtns">'+['p','c','d'].map(k=>'<button data-act="rq" data-v="'+k+'"'+(cur===k?' class="pri"':'')+'>'+RQ[k][1]+' '+RQ[k][0]+'</button>').join('')+(cur?'<button data-act="rq" data-v="">Sin estado</button>':'')+'</div>';
+      if(last)pn.insertBefore(div,last);else pn.appendChild(div);}}
 }
 
 function colorsPanel(){
@@ -1249,6 +1268,7 @@ document.addEventListener('click',e=>{
   else if(a==='swapNew'){swapPanel(editDay.d);}
   else if(a==='wzStart'){swapWizard(editDay.d);}
   else if(a==='pmStart'){pmOpen(editDay.d);}
+  else if(a==='rq'){const v=b.dataset.v||'';setReq(viewName(),dsOf(curY,curM,editDay.d),v);save();render();toast(v?'Marcado como '+RQ[v][0].toLowerCase():'Estado quitado');editDay(editDay.d);}
   else if(a==='pmTop'){const t=new Date();pmOpen(t.getDate(),t.getFullYear(),t.getMonth());}
   else if(a==='pmGo'){pmGo();}
   else if(a==='pmMail'){pmSend('mail');}
