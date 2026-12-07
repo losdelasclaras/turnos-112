@@ -124,8 +124,9 @@ main{padding-block:4px 48px}
 .verline{text-align:center;color:var(--mute);font-size:13px;margin:28px 0 12px}.verline .lnk{font-weight:600}
 .day.rq-p,.day.rq-c,.day.rq-d{outline-offset:-5px}.day.rq-p{outline:2.5px dashed currentColor}.day.rq-c{outline:2.5px solid currentColor}.day.rq-d{outline:2.5px dotted currentColor;opacity:.75}
 .day .rqb{order:1;align-self:flex-start;display:inline-flex;align-items:center;gap:2px;margin-top:3px;height:17px;padding:0 5px;border-radius:9px;font:700 10.5px/1 Barlow,sans-serif;background:#ffc000;color:#2a1d00;white-space:nowrap;max-width:100%;overflow:hidden}.day .n{order:0}@media(max-width:600px){.day .rqb .rqt{display:none}.day .rqb{font-size:12px;height:18px;padding:0 6px}}
-.acsw,.pick .acsw{background:#14201b;color:#fff}.day .acb{order:1;align-self:flex-start;margin-top:3px;padding:3px 6px;border-radius:9px;font:700 11px/1 Barlow,sans-serif;background:#14201b;color:#fff}
+.acsw,.pick .acsw{background:light-dark(#14201b,#e9efeb);color:light-dark(#fff,#14201b)}.day .acb{order:1;align-self:flex-start;margin-top:3px;padding:3px 6px;border-radius:9px;font:700 11px/1 Barlow,sans-serif;background:#14201b;color:#fff}
 .day.rq-c .rqb{background:#1f8f4e;color:#fff}.day.rq-d .rqb{background:#c0392b;color:#fff}
+.icsol{margin:0 0 14px;padding-left:22px;display:grid;gap:8px}
 .rqbox{margin:12px 0;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.rqbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rqbtns button{min-height:38px;padding:0 12px;border-radius:999px}.rqnow{font-weight:700}
 .rqsum{margin:10px 0 0;font-size:14px}
 .bk p{margin:4px 0 10px;color:var(--mut,#666)}.bk .row{justify-content:flex-start}.bk .row label.btn{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.bk .old{color:#b45309}.lnk{background:none;border:0;padding:0;min-height:0;text-decoration:underline;color:inherit;font:inherit;cursor:pointer}.pchip{cursor:pointer;font:inherit;color:inherit}
@@ -234,7 +235,7 @@ main{padding-block:4px 48px}
 .steps{margin:0 0 14px;padding-left:22px}.steps li{margin:6px 0}
 .toast{pointer-events:none;position:fixed;left:50%;bottom:18px;transform:translate(-50%,30px);opacity:0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;transition:.25s;z-index:10;max-width:92vw;display:flex;gap:12px;align-items:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-.toast button{pointer-events:auto;min-height:34px;padding:0 10px;color:var(--amber)}
+.toast:not(.on) button{pointer-events:none!important}.toast button{pointer-events:auto;min-height:34px;padding:0 10px;color:var(--amber)}
 .sel2{display:flex;gap:8px;margin-bottom:12px}.sel2 select{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px}
 @media(max-width:600px){.bar h2{font-size:22px;white-space:nowrap}.bar .nav button{min-height:38px}#shareM{padding:0 8px!important;font-size:14px!important}.hdr-actions .btn{padding:0 10px;font-size:14px}.grid{gap:4px}.day{padding:4px 5px;border-radius:9px}.day .lab{display:none}.day .n{font-size:12px}.pen{padding-right:10px}.pen .nm{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.toast,.day{transition:none}}
@@ -285,6 +286,9 @@ main{padding-block:4px 48px}
     <h3 style="margin-top:22px">Solicitud de permuta</h3>
     <p>El impreso para cambiar un turno con un compañero, en PDF. Si el cambio ya está apuntado, toca ese día en el calendario y sale relleno.</p>
     <div class="row"><button class="pri" id="peTop">Rellenar permuta</button></div>
+    <h3 style="margin-top:22px">Google Calendar o iPhone</h3>
+    <p>Pasa tus turnos, con su horario, al calendario de siempre, junto a tus citas.</p>
+    <div class="row"><button class="pri" id="icsTop">Pasar al calendario</button></div>
     <h3 style="margin-top:22px">Copia de seguridad</h3>
     <p>Guarda en un archivo tus turnos, cambios, notas y festivos. Con él puedes recuperarlo todo si borras datos o cambias de móvil.</p>
     <div class="row"><button class="pri" id="bkSave">Guardar copia</button><label class="btn">Restaurar copia<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label></div>
@@ -305,7 +309,7 @@ main{padding-block:4px 48px}
 {
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const SW=['#5cc93a','#14b5e8','#e63228','#ffc000','#ff7a1a','#a259d9','#e84393','#1e63d6','#0f9d8a','#8b5a2b','#6b7280','#1f2937'];
-const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.6,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'LD',l:'Libre disposición',col:'#ff7a1a'},{c:'VA',l:'Vacación por antigüedad',col:'#e84393'},{c:'BS',l:'Libre disposición adicional',col:'#8b5a2b'}];
+const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.6,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'LD',l:'Libre disposición',col:'#ff7a1a'},{c:'VA',l:'Vacación por antigüedad',col:'#e84393'},{c:'BS',l:'Libre disposición adicional',col:'#8b5a2b'},{c:'EA',l:'Exceso año anterior',col:'#ffc000',h:7},{c:'F1',l:'Formación SAMU',col:'#1e63d6',h:3},{c:'GR',l:'Enfermedad sin IT',col:'#6b7280',h:7}];
 const NICE={LD:'Libre disposición',VA:'Vacación por antigüedad',BS:'Libre disposición adicional'};
 const DEFAL={V:22,LD:6};
 const $=id=>document.getElementById(id);
@@ -343,6 +347,11 @@ st.fest=st.fest||{};
     for(const p in (st.allow||{}))for(const y in st.allow[p]){const a=st.allow[p][y];if('AP' in a){if(!('LD' in a))a.LD=a.AP;delete a.AP;}}
     for(const s_ of (st.swaps||[])){if(s_.from==='AP')s_.from='LD';if(s_.to==='AP')s_.to='LD';}}
   for(const d of DEF)if(['LD','VA','BS'].includes(d.c)&&!st.types.some(t=>t.c===d.c))st.types.push({...d});
+  // EA, F1 y GR de serie para todos (una sola vez, por si alguien los quita); F1 parte de 3 h
+  if(!st.fixTipos){for(const d of DEF)if(['EA','F1','GR'].includes(d.c)){const t=st.types.find(x=>x.c===d.c);
+      if(!t){const us=new Set(st.types.map(x=>hex(x.col).toLowerCase()));st.types.push({...d,col:us.has(d.col)?(SW.find(c=>!us.has(c))||d.col):d.col});}
+      else if(d.c==='F1'||!t.h)t.h=d.h;}
+    st.fixTipos=1;}
   // Las vacaciones son 22 días (antes la app ponía 23 por error): una sola vez, quita los 23 guardados para que salga el 22
   if(!st.fixV22){for(const p in (st.allow||{}))for(const y in st.allow[p]){const a=st.allow[p][y];if(a&&a.V===23)delete a.V;}st.fixV22=1;}
   for(const t of st.types){if(NICE[t.c]&&/Lbr\.|antig[üu]ed$|Asuntos/.test(t.l))t.l=NICE[t.c];if(['V','LD','VA','BS'].includes(t.c))t.h=0;}
@@ -1121,6 +1130,54 @@ function brushInfo(){
   return ' · llevas <b>'+u.n+'</b>'+(al!=null&&al!==''?' de '+al+' · <b>'+(al-u.n<0?'te pasas '+(u.n-al):'quedan '+(al-u.n))+'</b>':'')+(u.skip?' · '+u.skip+' sobre turno':'');
 }
 
+// ---- Pasar los turnos a Google Calendar / iPhone (.ics) ----
+// Cada turno lleva siempre el mismo UID, para que al volver a importar se actualice en vez de duplicarse.
+const icsT=t=>String(t).replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+function icsFold(l){const e=new TextEncoder();let out='',n=0;for(const ch of l){const b=e.encode(ch).length;if(n+b>73){out+='\r\n ';n=1;}out+=ch;n+=b;}return out;}
+function icsHash(t){let h=5381;for(const ch of t)h=((h*33)^ch.codePointAt(0))>>>0;return h.toString(36);}
+function icsRange(v){const t=new Date(),a=new Date(t.getFullYear(),t.getMonth(),t.getDate());
+  if(v==='mes')return [new Date(curY,curM,1),new Date(curY,curM+1,0)];
+  if(v==='anio')return [new Date(curY,0,1),new Date(curY,11,31)];
+  return [a,new Date(a.getFullYear(),a.getMonth()+12,a.getDate())];}
+function icsBuild(o){
+  const name=viewName(),[from,to]=icsRange(o.range),id=icsHash(norm(name)),two=n=>String(n).padStart(2,'0');
+  const D=d=>d.getFullYear()+two(d.getMonth()+1)+two(d.getDate()),DT=d=>D(d)+'T'+two(d.getHours())+two(d.getMinutes())+'00';
+  const stamp=new Date().toISOString().replace(/[-:]|\.\d+/g,''),seq=Math.floor((Date.now()-Date.UTC(2026,0,1))/6e4);
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mis turnos 112//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Turnos','X-WR-TIMEZONE:Europe/Madrid','BEGIN:VTIMEZONE','TZID:Europe/Madrid','BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:CEST','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:CET','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD','END:VTIMEZONE'];
+  let n=0;
+  const ev=(uid,sum,a,b,all,desc,al)=>{n++;L.push('BEGIN:VEVENT','UID:'+uid+'-'+id+'@turnos-112','DTSTAMP:'+stamp,'SEQUENCE:'+seq,'SUMMARY:'+icsT(sum),all?'DTSTART;VALUE=DATE:'+D(a):'DTSTART;TZID=Europe/Madrid:'+DT(a),all?'DTEND;VALUE=DATE:'+D(b):'DTEND;TZID=Europe/Madrid:'+DT(b));
+    if(desc)L.push('DESCRIPTION:'+icsT(desc));if(all)L.push('TRANSP:TRANSPARENT');
+    if(al)L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsT(sum),'TRIGGER:-PT'+al+'H','END:VALARM');L.push('END:VEVENT');};
+  for(let dt=new Date(from);dt<=to;dt=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+1)){
+    const y=dt.getFullYear(),m=dt.getMonth(),d=dt.getDate(),ds=dsOf(y,m,d),c=codeOn(name,dt),nx=new Date(y,m,d+1);
+    if(c){const t=T(c),sp=shiftSpan(dt,c),ac=acOf(name,ds,c);
+      if(sp||o.perm){const sw=(st.swaps||[]).find(x=>x.p===norm(name)&&(x.date===ds||x.back===ds));
+        ev('turno-'+ds,(t?t.l:c)+(ac?' (autocobertura)':''),sp?sp[0]:dt,sp?sp[1]:nx,!sp,sw&&sw.with?'Cambio con '+sw.with:'',sp?o.al:0);}}
+    if(o.notas)for(const x of notesOf(y,m,d)){const a=x.t?atTime(dt,x.t):dt;ev('nota-'+(x.id||icsHash(ds+x.txt)),x.txt,a,x.t?new Date(a.getTime()+36e5):nx,!x.t,'',0);}
+  }
+  L.push('END:VCALENDAR');return {n,txt:L.map(icsFold).join('\r\n')+'\r\n'};
+}
+let icsFile=null;
+function icsPanel(){
+  if(!viewName()){toast('Primero sube una hoja y elige tu nombre');return;}
+  openSheet('<h2>Pasar a Google Calendar</h2><p>Crea un archivo con '+(isMe()?'tus turnos':'los turnos de '+esc(viewName()))+' y su horario, para el calendario de Google o el del iPhone.</p>'
+   +'<label class="fl">¿Qué días?<select class="search" id="icR"><option value="12">Los próximos 12 meses</option><option value="mes">Solo '+MES[curM]+' de '+curY+'</option><option value="anio">Todo '+curY+'</option></select></label>'
+   +'<label class="pmchk"><input type="checkbox" id="icP" checked> Incluir vacaciones y permisos</label><label class="pmchk"><input type="checkbox" id="icN"> Incluir mis notas</label>'
+   +'<label class="fl">Aviso antes del turno (iPhone)<select class="search" id="icA"><option value="0">Sin aviso</option><option value="1">1 hora antes</option><option value="2">2 horas antes</option><option value="12">12 horas antes</option></select></label><p class="note">Google no hace caso a los avisos del archivo: se ponen en su calendario, como te explico en el paso siguiente.</p>'
+   +'<div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="icsGo">Crear archivo</button></div>');
+}
+function icsSave(){const url=URL.createObjectURL(icsFile);const a=document.createElement('a');a.href=url;a.download=icsFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);}
+function icsGo(){
+  const o={range:$('icR').value,perm:$('icP').checked,notas:$('icN').checked,al:+$('icA').value};const R=icsBuild(o);
+  if(!R.n){toast('No hay turnos en esas fechas');return;}
+  icsFile=new File([R.txt],'turnos.ics',{type:'text/calendar'});
+  if(location.protocol==='file:'){openSheet('<h2>Aquí no se puede</h2><p>La APK no deja descargar archivos. Abre la app desde el enlace <b>losdelasclaras.github.io/turnos-112</b> y hazlo ahí.</p><div class="row"><button data-act="close">Cerrar</button></div>');return;}
+  icsSave();
+  const g='<h3>Google Calendar</h3><p>Google solo deja importarlo desde un <b>ordenador</b>; luego sale solo en el móvil.</p><ol class="icsol"><li>Mándate <b>turnos.ics</b> (está en Descargas) por correo o Drive y ábrelo en el ordenador.</li><li>Entra en <b>calendar.google.com</b>. En «Otros calendarios», pulsa <b>+</b> y crea uno que se llame <b>Turnos</b>.</li><li>Rueda dentada › Configuración › <b>Importar y exportar</b>: elige el archivo y, muy importante, el calendario <b>Turnos</b>. Pulsa Importar.</li><li>Para los avisos: en Configuración, abre el calendario <b>Turnos</b> › Notificaciones de eventos.</li></ol>';
+  const i='<h3>iPhone</h3><p>Abre <b>turnos.ics</b> desde Descargas (app Archivos) y elige <b>Añadir todos</b>. Si no te lo ofrece, mándatelo por correo y ábrelo desde Mail.</p>';
+  openSheet('<h2>Archivo creado</h2><p><b>turnos.ics</b> · '+R.n+' '+(R.n===1?'evento':'eventos')+'</p>'+(isIOS?i+g:g+i)+'<p class="note">No se actualiza solo. Si cambian muchos turnos, borra el calendario «Turnos», créalo otra vez e importa un archivo nuevo: así no quedan turnos viejos.</p><div class="row"><button data-act="icsSave">Descargar otra vez</button><button class="pri" data-act="close">Entendido</button></div>');
+}
+
 // ---- Compartir el mes como imagen ----
 async function shareMonth(){
   const name=viewName()||'';const y=curY,m=curM,k=key(y,m),mo=monthOf(name,k);
@@ -1167,7 +1224,20 @@ const AC_X=1.75;
 function acOf(name,ds,c){return !!c&&((st.ac||{})[norm(name||'')]||{})[ds]===c;}
 function acPut(name,ds,c){const p=norm(name);st.ac=st.ac||{};const A=st.ac[p]??={};if(c)A[ds]=c;else delete A[ds];if(!Object.keys(A).length)delete st.ac[p];}
 const acRaw=(name,ds)=>((st.ac||{})[norm(name)]||{})[ds]||'';
-const dayHours=(name,c,orig,y,m,d)=>hoursOf(c,orig,y,m,d)*(acOf(name,dsOf(y,m,d),c)?AC_X:1);
+/* Formación (F1 y # = curso): las horas se pueden cambiar en cada día. st.hd[persona][fecha]=horas; si no hay, las del tipo */
+const isCurso=c=>c==='F1'||c==='#';
+const hdRaw=(name,ds)=>((st.hd||{})[norm(name||'')]||{})[ds];
+function hdPut(name,ds,h){const p=norm(name);st.hd=st.hd||{};const A=st.hd[p]??={};if(h==null)delete A[ds];else A[ds]=h;if(!Object.keys(A).length)delete st.hd[p];}
+function hdPanel(d){
+  editDay.d=d;const c=monthOf(viewName(),key(curY,curM)).days[d]||'';
+  openSheet('<h2>'+esc((T(c)||{l:c}).l)+' · '+d+' de '+MES[curM]+'</h2><label class="fl">¿Cuántas horas cuenta?<input class="search" id="hdIn" inputmode="decimal" autocomplete="off" value="'+fmtN(dayHours(viewName(),c,'',curY,curM,d))+'"></label><p class="note">Normalmente son '+fmtN(hoursOf(c,'',curY,curM,d))+' h. Cámbialo si el curso dura otra cosa; solo afecta a este día.</p><div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="hdSave">Guardar</button></div>');
+}
+function hdSave(){
+  const d=editDay.d,name=viewName(),c=monthOf(name,key(curY,curM)).days[d]||'';const t=$('hdIn').value.trim().replace(',','.');const h=Number(t);
+  if(!t||!isFinite(h)||h<0||h>24){toast('Pon las horas, entre 0 y 24');return;}
+  hdPut(name,dsOf(curY,curM,d),h===hoursOf(c,'',curY,curM,d)?null:h);save();closeSheet();render();toast((T(c)||{l:c}).l+': '+fmtN(h)+' h');
+}
+const dayHours=(name,c,orig,y,m,d)=>isCurso(c)&&hdRaw(name,dsOf(y,m,d))!=null?hdRaw(name,dsOf(y,m,d)):hoursOf(c,orig,y,m,d)*(acOf(name,dsOf(y,m,d),c)?AC_X:1);
 function acPanel(d){
   const name=viewName();if(!name){toast('Primero sube una hoja y elige tu nombre');return;}
   editDay.d=d;const c=monthOf(name,key(curY,curM)).days[d]||'';const on=acOf(name,dsOf(curY,curM,d),c);
@@ -1182,7 +1252,7 @@ function acSet(d,v){
 let rqGone=false;
 // si el día pasa a turno normal (M/T/N) o a libre, la marca de pedido/concedido/denegado ya no pinta nada
 function rqClean(name,k,d,before){const c=monthOf(name,k).days[d]||'';const ds=k+'-'+String(d).padStart(2,'0');
-  if(c!==before)acPut(name,ds,'');
+  if(c!==before){acPut(name,ds,'');hdPut(name,ds,null);}
   if(c!==before&&(!c||isW(c))&&reqOf(name,ds)){setReq(name,ds,'');rqGone=true;}}
 function setEdit(name,k,d,val){ // val undefined = quitar el cambio
   const before=monthOf(name,k).days[d]||'';setEdit0(name,k,d,val);rqClean(name,k,d,before);
@@ -1197,7 +1267,7 @@ function setDay(d,v){
   const k=key(curY,curM);const mo=monthOf(name,k);
   if((mo.days[d]||'')===v)return false;
   const prev=Object.prototype.hasOwnProperty.call(mo.ed,d)?mo.ed[d]:undefined;
-  rqGone=false;undoStack.push({name,k,d,prev,rq:reqOf(name,dsOf(curY,curM,d)),ac:acRaw(name,dsOf(curY,curM,d))});if(undoStack.length>100)undoStack.shift();
+  rqGone=false;undoStack.push({name,k,d,prev,rq:reqOf(name,dsOf(curY,curM,d)),ac:acRaw(name,dsOf(curY,curM,d)),hd:hdRaw(name,dsOf(curY,curM,d))});if(undoStack.length>100)undoStack.shift();
   setEdit(name,k,d,(mo.orig[d]||'')===v?undefined:v);
   return true;
 }
@@ -1353,7 +1423,7 @@ function editDay(d){
   noteAdd.editing=null;
   const mo=monthOf(viewName(),key(curY,curM));const c=mo.days[d]||'';const o=mo.sh?(mo.orig[d]||''):null;
   const lab=x=>{const t=T(x);return t?t.l:(x||'libre');};
-  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+(acOf(viewName(),dsOf(curY,curM,d),c)?' · autocobertura ('+fmtN(dayHours(viewName(),c,'',curY,curM,d))+' h)':'')+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+notesHtml(d)+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small>'+(isMe()?'<button class="pri" data-act="peNew" data-v="'+sw_.id+'">Impreso de permuta (PDF)</button>':'')+'<button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="acsw'+(acOf(viewName(),dsOf(curY,curM,d),c)?' cur':'')+'" data-act="acStart"><b>AC</b><small>Autocobertura</small></button><button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+(isMe()?'<button data-act="pmStart">Pedir permiso</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
+  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+(acOf(viewName(),dsOf(curY,curM,d),c)?' · autocobertura ('+fmtN(dayHours(viewName(),c,'',curY,curM,d))+' h)':isCurso(c)?' · '+fmtN(dayHours(viewName(),c,'',curY,curM,d))+' h':'')+'</b>'+(isCurso(c)?' · <button class="lnk" data-act="hdStart">Cambiar horas</button>':'')+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+notesHtml(d)+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small>'+(isMe()?'<button class="pri" data-act="peNew" data-v="'+sw_.id+'">Impreso de permuta (PDF)</button>':'')+'<button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="acsw'+(acOf(viewName(),dsOf(curY,curM,d),c)?' cur':'')+'" data-act="acStart"><b>AC</b><small>Autocobertura</small></button><button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+(isMe()?'<button data-act="pmStart">Pedir permiso</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
   editDay.d=d;
   if(isMe()){const ds=dsOf(curY,curM,d);const cur=reqOf(viewName(),ds);
     if(cur||c){const pn=$('panel');const rows=pn.querySelectorAll(':scope>.row');const last=rows[rows.length-1];
@@ -1381,7 +1451,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.name!==undefined){const n=b.dataset.name;if(pickMode==='me'){st.me=n;st.view='';}else st.view=norm(n)===norm(st.me)?'':n;undoStack=[];save();closeSheet();render();toast(pickMode==='me'?'Hola, '+n:(isMe()?'Tus turnos':'Viendo a '+n));return;}
   if(b.dataset.ac!==undefined){acSet(editDay.d,b.dataset.ac);return;}
   if(b.dataset.set!==undefined){const d_=editDay.d,n_=viewName(),c_=b.dataset.set;if(n_&&acOf(n_,dsOf(curY,curM,d_),c_)&&(monthOf(n_,key(curY,curM)).days[d_]||'')===c_){const mo=monthOf(n_,key(curY,curM));undoStack.push({name:n_,k:key(curY,curM),d:d_,prev:Object.prototype.hasOwnProperty.call(mo.ed,d_)?mo.ed[d_]:undefined,rq:reqOf(n_,dsOf(curY,curM,d_)),ac:c_});acPut(n_,dsOf(curY,curM,d_),'');save();closeSheet();render();toast('Día '+d_+' sin autocobertura',true);return;}
-    if(setDay(editDay.d,b.dataset.set)){save();render();toast('Día '+editDay.d+' cambiado'+(rqGone?' y marca del permiso quitada':''),true);}closeSheet();return;}
+    if(setDay(editDay.d,b.dataset.set)){save();render();toast('Día '+editDay.d+' cambiado'+(rqGone?' y marca del permiso quitada':''),true);if(isCurso(b.dataset.set)){$('toast').classList.remove('on');hdPanel(editDay.d);return;}}closeSheet();return;}
   if(b.dataset.swok){const s_=(st.swaps||[]).find(x=>x.id===b.dataset.swok);if(s_){s_.dir='ok';save();render();}return;}
   if(b.dataset.ntdel){noteDel(b.dataset.ntdel,false);return;}
   if(b.dataset.nted){noteDel(b.dataset.nted,true);return;}
@@ -1408,6 +1478,11 @@ document.addEventListener('click',e=>{
   else if(a==='bkUndo'){bkUndo();}
   else if(a==='stopbrush'){brush=null;render();}
   else if(a==='swapNew'){swapPanel(editDay.d);}
+  else if(a==='icsTop'){icsPanel();}
+  else if(a==='icsGo'){icsGo();}
+  else if(a==='icsSave'){icsSave();}
+  else if(a==='hdStart'){hdPanel(editDay.d);}
+  else if(a==='hdSave'){hdSave();}
   else if(a==='acStart'){acPanel(editDay.d);}
   else if(a==='wzStart'){swapWizard(editDay.d);}
   else if(a==='pmStart'){pmOpen(editDay.d);}
@@ -1442,7 +1517,7 @@ document.addEventListener('click',e=>{
   else if(a==='nfSame'){st.nfSame=!st.nfSame;save();render();}
   else if(a==='sapMine'){st.alias[norm(sapQ[0].name)]=norm(st.me);applySap(st.me);}
   else if(a==='sapOther'){applySap(pretty(sapQ[0].name));}
-  else if(a==='undo'){const u=undoStack.pop();if(u){setEdit(u.name,u.k,u.d,u.prev);acPut(u.name,u.k+'-'+String(u.d).padStart(2,'0'),u.ac||'');if(u.rq)setReq(u.name,u.k+'-'+String(u.d).padStart(2,'0'),u.rq);st.view=norm(u.name)===norm(st.me)?'':u.name;const[y,m]=u.k.split('-');curY=+y;curM=+m-1;save();render();}$('toast').classList.remove('on');}
+  else if(a==='undo'){const u=undoStack.pop();if(u){setEdit(u.name,u.k,u.d,u.prev);acPut(u.name,u.k+'-'+String(u.d).padStart(2,'0'),u.ac||'');hdPut(u.name,u.k+'-'+String(u.d).padStart(2,'0'),u.hd);if(u.rq)setReq(u.name,u.k+'-'+String(u.d).padStart(2,'0'),u.rq);st.view=norm(u.name)===norm(st.me)?'':u.name;const[y,m]=u.k.split('-');curY=+y;curM=+m-1;save();render();}$('toast').classList.remove('on');}
   else if(a==='colors'){draft=null;colorsPanel();}
   else if(a==='addType'){syncDraft();const used=new Set(draft.map(t=>t.c));let c='X';for(const k of ['C','G','F','B','R','X','Y','Z'])if(!used.has(k)){c=k;break;}draft.push({c,l:'Nuevo turno',col:SW[draft.length%SW.length]});colorsPanel();setTimeout(()=>{const l=$('panel').querySelectorAll('.lbl');const el=l[l.length-1];el&&el.focus();el&&el.select();},30);}
   else if(a==='resetTypes'){draft=JSON.parse(JSON.stringify(DEF));colorsPanel();}
