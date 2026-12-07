@@ -646,15 +646,20 @@ async function pmGo(){
     +'<div class="row" style="flex-direction:column;align-items:stretch"><button class="pri" data-act="pmMail">Enviar por correo</button><button data-act="pmShare">Compartir (WhatsApp u otra app)</button><button data-act="pmSave">Guardar PDF en el móvil</button><button data-act="close">Cerrar</button></div>');
 }
 let pmFile=null,pmMail=null;
+// Guarda el PDF. Si lo que se quería era compartir y este navegador no sabe (Firefox, navegador de WhatsApp, APK), explica cómo mandarlo.
+function pmDown(kind){
+  const to=(st.perfil||{}).mailTo||'';
+  const url=URL.createObjectURL(pmFile);const a=document.createElement('a');a.href=url;a.download=pmFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
+  if(kind==='save'){toast('PDF guardado en Descargas');return;}
+  if(kind==='mail'&&to)location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(pmMail.subj)+'&body='+encodeURIComponent(pmMail.body+'\n\n(Adjunta el PDF descargado: '+pmFile.name+')');
+  openSheet('<h2>Mándalo desde Descargas</h2><p>Este navegador no deja compartir archivos directamente, así que el PDF se ha descargado: <b>'+esc(pmFile.name)+'</b>.</p><p><b>WhatsApp:</b> abre el chat, toca el clip 📎, «Documento» y elige el archivo.<br><b>Correo:</b> adjúntalo desde Descargas.</p><p class="note">Para que te salga el botón de compartir, abre la app con <b>Chrome</b> (en iPhone, con Safari) e instálala desde ahí. Antes, usa «Guardar copia» aquí y «Restaurar copia» allí para no perder tus datos.</p><div class="row"><button data-act="pmSave">Descargar otra vez</button><button class="pri" data-act="close">Entendido</button></div>');
+}
 async function pmSend(kind){
   if(!pmFile)return;const to=(st.perfil||{}).mailTo||'';
-  if(kind==='save'||!(navigator.canShare&&navigator.canShare({files:[pmFile]}))){
-    const url=URL.createObjectURL(pmFile);const a=document.createElement('a');a.href=url;a.download=pmFile.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
-    if(kind==='mail'&&to){location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(pmMail.subj)+'&body='+encodeURIComponent(pmMail.body+'\n\n(Adjunta el PDF descargado: '+pmFile.name+')');}
-    else toast('PDF guardado en Descargas');return;}
+  if(kind==='save'||!(navigator.canShare&&navigator.canShare({files:[pmFile]}))){pmDown(kind);return;}
   if(kind==='mail'&&to){try{await navigator.clipboard.writeText(to);toast('Copiado '+to+': pégalo en «Para»');}catch(e){}}
   const data=kind==='mail'?{files:[pmFile],title:pmMail.subj,text:pmMail.body}:{files:[pmFile],title:pmMail.subj};
-  try{await navigator.share(data);}catch(e){}
+  try{await navigator.share(data);}catch(e){if(!e||e.name!=='AbortError')pmDown(kind);}
 }
 
 /* ---------- Impreso de Solicitud de permutas (cambio de turno con un compañero) ----------
@@ -1627,7 +1632,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='7 dic, 09:08';
+const APP_BUILD='7 dic, 09:18';
 async function forceUpdate(){
   const b=$('updBtn');if(b){b.disabled=true;b.textContent='Buscando…';}
   try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const txt=await r.text();
