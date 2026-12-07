@@ -534,7 +534,7 @@ function pmOpen(d,y,m){
   const pf=st.perfil||{};const name=st.me||viewName();const mo=monthOf(name,key(y,m));const c=mo.days[d]||'';
   const iso=isoD(y,m,d);
   const pre={V:'vac',LD:'ld',VA:'va',BS:'bs'}[c]||pmState&&pmState.mot||'';
-  pmState={mot:pre,otro:'',rows:[{del:iso,al:iso,t:shiftLetter(mo.orig[d]||c)},{del:'',al:'',t:''},{del:'',al:'',t:''}],hd:'',lugar:pf.lugar||'La Morgal',fecha:isoD(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()),mark:true};
+  pmState={mot:pre,otro:'',rows:[{del:iso,al:iso,t:shiftLetter(mo.orig[d]||c)},{del:'',al:'',t:''},{del:'',al:'',t:''}],hd:'',lugar:pf.lugar||'La Morgal',fecha:isoD(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()),mark:true,ped:false};
   pmRender();
 }
 function pmRender(){
@@ -550,14 +550,14 @@ function pmRender(){
     +'<label class="pmf">Horas o días laborales (opcional)<input id="pmHd" '+inp+' value="'+esc(S.hd)+'"></label>';
   h+='<h3>Lugar, fecha y firma</h3><div style="display:flex;gap:8px"><label class="pmf" style="flex:1">Lugar<input id="pmLug" '+inp+' value="'+esc(S.lugar)+'"></label><label class="pmf" style="flex:1">Fecha<input type="date" id="pmFec" '+inp+' value="'+S.fecha+'"></label></div>'
     +'<div class="pmfirma">'+(pf.firma?'<img src="'+pf.firma+'" alt="Tu firma"><button data-act="pmSign">Cambiar firma</button><button data-act="pmNoSign">Quitar</button>':'<span>Sin firma: el impreso sale para firmar a mano.</span><button data-act="pmSign">Firmar con el dedo</button>')+'</div>';
-  h+='<label class="pmchk"><input type="checkbox" id="pmMark"'+(S.mark?' checked':'')+'> Apuntarlo en mi calendario (vacaciones, LD, VA o B.S.)</label>';
+  h+='<label class="pmchk"><input type="checkbox" id="pmMark"'+(S.mark?' checked':'')+'> Apuntarlo en mi calendario (vacaciones, LD, VA o B.S.)</label><label class="pmchk"><input type="checkbox" id="pmPed"'+(S.ped?' checked':'')+'> Marcar además los días como pedidos ⏳</label>';
   h+='<div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="pmGo">Crear PDF</button></div>';
   openSheet(h);
   for(const r of document.querySelectorAll('input[name=pmMot]'))r.addEventListener('change',()=>{$('pmOtroW').hidden=r.value!=='otro'||!r.checked;});
 }
 function pmRead(){
   const S=pmState;const v=id=>($(id)?$(id).value.trim():'');const r=document.querySelector('input[name=pmMot]:checked');
-  S.mot=r?r.value:'';S.otro=v('pmOtro');S.hd=v('pmHd');S.lugar=v('pmLug');S.fecha=v('pmFec');S.mark=$('pmMark')?$('pmMark').checked:false;
+  S.mot=r?r.value:'';S.otro=v('pmOtro');S.hd=v('pmHd');S.lugar=v('pmLug');S.fecha=v('pmFec');S.mark=$('pmMark')?$('pmMark').checked:false;S.ped=$('pmPed')?$('pmPed').checked:false;
   S.rows=[0,1,2].map(i=>({del:v('pmD'+i),al:v('pmA'+i)||v('pmD'+i),t:v('pmT'+i)}));
   st.perfil={...(st.perfil||{}),nombre:v('pmNom'),dni:v('pmDni').toUpperCase(),destino:v('pmDes'),lugar:S.lugar,mailTo:v('pmMail')};
 }
@@ -566,7 +566,7 @@ function pmMarkCal(code){
   for(const r of pmState.rows){if(!r.del)continue;let d=new Date(r.del+'T12:00');const e=new Date((r.al||r.del)+'T12:00');
     while(d<=e){const y=d.getFullYear(),m=d.getMonth(),dd=d.getDate();const k=key(y,m);const mo=monthOf(name,k);const c=mo.days[dd]||'';
       if(isW(c)&&c!==code){setEdit(name,k,dd,(mo.orig[dd]||'')===code?undefined:code);n++;}
-      if((isW(c)||c===code)&&!reqOf(name,isoD(y,m,dd)))setReq(name,isoD(y,m,dd),'p');
+      if(pmState.ped&&(isW(c)||c===code)&&!reqOf(name,isoD(y,m,dd)))setReq(name,isoD(y,m,dd),'p');
       d.setDate(d.getDate()+1);}}
   return n;
 }
@@ -901,6 +901,7 @@ async function bkUndo(){
 let confirmUndo=false;
 
 function render(){
+  if(!st.rqFix){st.rqFix=1;for(const p in st.req||{})for(const ds of Object.keys(st.req[p])){const c=monthOf(p,ds.slice(0,7)).days[+ds.slice(8)]||'';if(!c||isW(c))setReq(p,ds,'');}}
   const has=Object.keys(st.sheets).length>0||Object.keys(st.edits).length>0;
   $('empty').hidden=has;
   const vn=viewName();
@@ -1297,7 +1298,14 @@ function save(){
   if(docRef){const snap=JSON.parse(JSON.stringify(st));saving=saving.then(()=>docRef.set(snap)).catch(()=>{});}
 }
 
+let rqGone=false;
+// si el día pasa a turno normal (M/T/N) o a libre, la marca de pedido/concedido/denegado ya no pinta nada
+function rqClean(name,k,d,before){const c=monthOf(name,k).days[d]||'';const ds=k+'-'+String(d).padStart(2,'0');
+  if(c!==before&&(!c||isW(c))&&reqOf(name,ds)){setReq(name,ds,'');rqGone=true;}}
 function setEdit(name,k,d,val){ // val undefined = quitar el cambio
+  const before=monthOf(name,k).days[d]||'';setEdit0(name,k,d,val);rqClean(name,k,d,before);
+}
+function setEdit0(name,k,d,val){
   const p=norm(name);const E=st.edits[p]??={};const ek=E[k]??={};
   if(val===undefined)delete ek[d];else ek[d]=val;
   if(!Object.keys(ek).length)delete E[k];if(!Object.keys(E).length)delete st.edits[p];
@@ -1307,7 +1315,7 @@ function setDay(d,v){
   const k=key(curY,curM);const mo=monthOf(name,k);
   if((mo.days[d]||'')===v)return false;
   const prev=Object.prototype.hasOwnProperty.call(mo.ed,d)?mo.ed[d]:undefined;
-  undoStack.push({name,k,d,prev});if(undoStack.length>100)undoStack.shift();
+  rqGone=false;undoStack.push({name,k,d,prev,rq:reqOf(name,dsOf(curY,curM,d))});if(undoStack.length>100)undoStack.shift();
   setEdit(name,k,d,(mo.orig[d]||'')===v?undefined:v);
   return true;
 }
@@ -1466,9 +1474,9 @@ function editDay(d){
   openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+notesHtml(d)+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small>'+(isMe()?'<button class="pri" data-act="peNew" data-v="'+sw_.id+'">Impreso de permuta (PDF)</button>':'')+'<button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+(isMe()?'<button data-act="pmStart">Pedir permiso</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
   editDay.d=d;
   if(isMe()){const ds=dsOf(curY,curM,d);const cur=reqOf(viewName(),ds);
-    if(cur||(c&&!isW(c))){const pn=$('panel');const rows=pn.querySelectorAll('.row');const last=rows[rows.length-1];
+    if(cur||c){const pn=$('panel');const rows=pn.querySelectorAll(':scope>.row');const last=rows[rows.length-1];
       const div=document.createElement('div');div.className='rqbox';
-      div.innerHTML='<b>Estado del permiso</b>'+(cur?' · ahora: <span class="rqnow rq-'+cur+'">'+RQ[cur][1]+' '+RQ[cur][0]+'</span>':'')+'<div class="rqbtns">'+['p','c','d'].map(k=>'<button data-act="rq" data-v="'+k+'"'+(cur===k?' class="pri"':'')+'>'+RQ[k][1]+' '+RQ[k][0]+'</button>').join('')+(cur?'<button data-act="rq" data-v="">Sin estado</button>':'')+'</div>';
+      div.innerHTML='<b>'+(cur?'Permiso':'¿Has pedido este día? Márcalo si quieres')+'</b>'+(cur?' · ahora: <span class="rqnow rq-'+cur+'">'+RQ[cur][1]+' '+RQ[cur][0]+'</span>':'')+'<div class="rqbtns">'+['p','c','d'].map(k=>'<button data-act="rq" data-v="'+k+'"'+(cur===k?' class="pri"':'')+'>'+RQ[k][1]+' '+RQ[k][0]+'</button>').join('')+(cur?'<button data-act="rq" data-v="">Quitar marca</button>':'')+'</div>';
       if(last)pn.insertBefore(div,last);else pn.appendChild(div);}}
 }
 
@@ -1483,12 +1491,12 @@ document.addEventListener('click',e=>{
   if(b.dataset.brush!==undefined){brush=brush===b.dataset.brush?null:b.dataset.brush;render();return;}
   if(b.dataset.d&&b.classList.contains('day')){
     const d=+b.dataset.d;
-    if(brush!==null){const mo=monthOf(viewName(),key(curY,curM));const cur=mo.days[d]||'';const v=cur===brush&&brush!==''&&(mo.orig[d]||'')!==brush?(mo.orig[d]||''):brush;if(setDay(d,v)){save();render();}return;}
+    if(brush!==null){const mo=monthOf(viewName(),key(curY,curM));const cur=mo.days[d]||'';const v=cur===brush&&brush!==''&&(mo.orig[d]||'')!==brush?(mo.orig[d]||''):brush;if(setDay(d,v)){save();render();if(rqGone)toast('Quitada la marca del permiso del día '+d,true);}return;}
     return editDay(d);
   }
   if(b.dataset.m!==undefined&&b.classList.contains('mini')){curM=+b.dataset.m;render();window.scrollTo({top:0,behavior:'smooth'});return;}
   if(b.dataset.name!==undefined){const n=b.dataset.name;if(pickMode==='me'){st.me=n;st.view='';}else st.view=norm(n)===norm(st.me)?'':n;undoStack=[];save();closeSheet();render();toast(pickMode==='me'?'Hola, '+n:(isMe()?'Tus turnos':'Viendo a '+n));return;}
-  if(b.dataset.set!==undefined){if(setDay(editDay.d,b.dataset.set)){save();render();toast('Día '+editDay.d+' cambiado',true);}closeSheet();return;}
+  if(b.dataset.set!==undefined){if(setDay(editDay.d,b.dataset.set)){save();render();toast('Día '+editDay.d+' cambiado'+(rqGone?' y marca del permiso quitada':''),true);}closeSheet();return;}
   if(b.dataset.swok){const s_=(st.swaps||[]).find(x=>x.id===b.dataset.swok);if(s_){s_.dir='ok';save();render();}return;}
   if(b.dataset.ntdel){noteDel(b.dataset.ntdel,false);return;}
   if(b.dataset.nted){noteDel(b.dataset.nted,true);return;}
@@ -1517,7 +1525,7 @@ document.addEventListener('click',e=>{
   else if(a==='swapNew'){swapPanel(editDay.d);}
   else if(a==='wzStart'){swapWizard(editDay.d);}
   else if(a==='pmStart'){pmOpen(editDay.d);}
-  else if(a==='rq'){const v=b.dataset.v||'';setReq(viewName(),dsOf(curY,curM,editDay.d),v);save();render();toast(v?'Marcado como '+RQ[v][0].toLowerCase():'Estado quitado');editDay(editDay.d);}
+  else if(a==='rq'){const v=b.dataset.v||'';setReq(viewName(),dsOf(curY,curM,editDay.d),v);save();render();toast(v?'Marcado como '+RQ[v][0].toLowerCase():'Marca quitada');editDay(editDay.d);}
   else if(a==='pmTop'){const t=new Date();pmOpen(t.getDate(),t.getFullYear(),t.getMonth());}
   else if(a==='pmGo'){pmGo();}
   else if(a==='pmMail'){pmSend('mail');}
@@ -1548,7 +1556,7 @@ document.addEventListener('click',e=>{
   else if(a==='nfSame'){st.nfSame=!st.nfSame;save();render();}
   else if(a==='sapMine'){st.alias[norm(sapQ[0].name)]=norm(st.me);applySap(st.me);}
   else if(a==='sapOther'){applySap(pretty(sapQ[0].name));}
-  else if(a==='undo'){const u=undoStack.pop();if(u){setEdit(u.name,u.k,u.d,u.prev);st.view=norm(u.name)===norm(st.me)?'':u.name;const[y,m]=u.k.split('-');curY=+y;curM=+m-1;save();render();}$('toast').classList.remove('on');}
+  else if(a==='undo'){const u=undoStack.pop();if(u){setEdit(u.name,u.k,u.d,u.prev);if(u.rq)setReq(u.name,u.k+'-'+String(u.d).padStart(2,'0'),u.rq);st.view=norm(u.name)===norm(st.me)?'':u.name;const[y,m]=u.k.split('-');curY=+y;curM=+m-1;save();render();}$('toast').classList.remove('on');}
   else if(a==='colors'){draft=null;colorsPanel();}
   else if(a==='addType'){syncDraft();const used=new Set(draft.map(t=>t.c));let c='X';for(const k of ['C','G','F','B','R','X','Y','Z'])if(!used.has(k)){c=k;break;}draft.push({c,l:'Nuevo turno',col:SW[draft.length%SW.length]});colorsPanel();setTimeout(()=>{const l=$('panel').querySelectorAll('.lbl');const el=l[l.length-1];el&&el.focus();el&&el.select();},30);}
   else if(a==='resetTypes'){draft=JSON.parse(JSON.stringify(DEF));colorsPanel();}
@@ -1566,7 +1574,7 @@ document.addEventListener('click',e=>{
   else if(a==='changeme')pickPerson('me');
   else if(a==='backme'){st.view='';undoStack=[];save();closeSheet();render();}
   else if(a==='restoreM'){openSheet('<h2>Volver al cuadrante</h2><p>Se deshacen los cambios a mano de '+esc(viewName())+' en '+MES[curM]+' '+curY+' y queda como en la hoja.</p><div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="restoreOk">Volver al cuadrante</button></div>');}
-  else if(a==='restoreOk'){const k=key(curY,curM),p=norm(viewName());if(st.edits[p]){delete st.edits[p][k];if(!Object.keys(st.edits[p]).length)delete st.edits[p];}undoStack=undoStack.filter(u=>!(u.k===k&&norm(u.name)===p));save();closeSheet();render();}
+  else if(a==='restoreOk'){const k=key(curY,curM),p=norm(viewName());const was={...monthOf(viewName(),k).days};if(st.edits[p]){delete st.edits[p][k];if(!Object.keys(st.edits[p]).length)delete st.edits[p];}undoStack=undoStack.filter(u=>!(u.k===k&&norm(u.name)===p));for(const d in was)rqClean(viewName(),k,+d,was[d]);save();closeSheet();render();}
   else if(a==='delM'){openSheet('<h2>Quitar la hoja de '+MES[curM]+' '+curY+'</h2><p>Se quita la hoja de este mes para todos los compañeros. Tus cambios a mano se conservan. Podrás volver a subirla cuando quieras.</p><div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="delOk">Quitar la hoja</button></div>');}
   else if(a==='delOk'){delete st.sheets[key(curY,curM)];save();closeSheet();render();}
 });
@@ -1619,7 +1627,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='7 dic, 08:05';
+const APP_BUILD='7 dic, 09:08';
 async function forceUpdate(){
   const b=$('updBtn');if(b){b.disabled=true;b.textContent='Buscando…';}
   try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const txt=await r.text();
