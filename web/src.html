@@ -297,6 +297,7 @@ main{padding-block:4px 48px}
 </main>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span></div>
+<div class="instbar" id="updBar" role="status" hidden><span>Hay una versión nueva</span><button class="go" id="updGo">Actualizar</button><button class="x" id="updX" aria-label="Ahora no">✕</button></div>
 <div class="instbar" id="instBar" hidden><span>Instala Mis turnos en el móvil</span><button class="go" id="instGo">Instalar</button><button class="x" id="instX" aria-label="No mostrar más">✕</button></div>
 <script>
 /*PARSE*/
@@ -1471,7 +1472,7 @@ const onPages=/github\.io$/.test(location.hostname)||location.hostname==='localh
 // Aviso de instalar: solo en el navegador (nunca dentro de la app instalada) y se puede cerrar para siempre
 const instOff=()=>{try{return localStorage.getItem('turnosInstOff')==='1';}catch(e){return false;}};
 if(standalone()){try{localStorage.setItem('turnosInstOff','1');}catch(e){}}
-const showInst=()=>{$('instBar').hidden=!(onPages&&!standalone()&&!instOff()&&(instEv||isIOS));};
+const showInst=()=>{$('instBar').hidden=!($('updBar').hidden&&onPages&&!standalone()&&!instOff()&&(instEv||isIOS));};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;showInst();});
 window.addEventListener('appinstalled',()=>{instEv=null;try{localStorage.setItem('turnosInstOff','1');}catch(e){}showInst();toast('App instalada. Ábrela desde su icono.');});
 setTimeout(showInst,1500);
@@ -1488,7 +1489,20 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='__BUILD__';
+const APP_BUILD='__BUILD__',APP_TS=+'__TS__'||0;
+/* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
+const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
+async function checkUpd(){
+  if(!APP_TS||!(onPages||inApk)||Date.now()-updLast<60000)return;updLast=Date.now();
+  try{const r=await fetch((inApk?CQ_URL:'')+'index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const m=(await r.text()).match(/APP_TS=\+'(\d+)'/);updNew=m?+m[1]:0;
+    if(updNew>APP_TS&&updNew!==updOff){$('instBar').hidden=true;$('updGo').textContent=inApk?'Descargar':'Actualizar';$('updBar').hidden=false;}
+  }catch(e){updLast=0;}
+}
+$('updGo').addEventListener('click',()=>{if(inApk){location.href='https://github.com/losdelasclaras/turnos-112/releases/latest/download/MisTurnos.apk';return;}$('updBar').hidden=true;forceUpdate();});
+$('updX').addEventListener('click',()=>{updOff=updNew;$('updBar').hidden=true;showInst();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd();});
+setInterval(()=>{if(!document.hidden)checkUpd();},18e5);setTimeout(checkUpd,1500);
 async function forceUpdate(){
   const b=$('updBtn');if(b){b.disabled=true;b.textContent='Buscando…';}
   try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const txt=await r.text();
