@@ -281,6 +281,9 @@ main{padding-block:4px 48px}
     <h3>Pedir permiso o licencia</h3>
     <p>Rellena el impreso de Concesión de permisos y licencias con tus datos y te lo da en PDF para mandar o imprimir. También lo tienes al tocar un día.</p>
     <div class="row"><button class="pri" id="pmTop">Pedir permiso</button></div>
+    <h3 style="margin-top:22px">Solicitud de permuta</h3>
+    <p>El impreso para cambiar un turno con un compañero, en PDF. Si el cambio ya está apuntado, toca ese día en el calendario y sale relleno.</p>
+    <div class="row"><button class="pri" id="peTop">Rellenar permuta</button></div>
     <h3 style="margin-top:22px">Copia de seguridad</h3>
     <p>Guarda en un archivo tus turnos, cambios, notas y festivos. Con él puedes recuperarlo todo si borras datos o cambias de móvil.</p>
     <div class="row"><button class="pri" id="bkSave">Guardar copia</button><label class="btn">Restaurar copia<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label></div>
@@ -614,8 +617,9 @@ async function pmPDF(){
   t(L+3,267.5,rec);
   return doc;
 }
-function pmSignPanel(){
-  openSheet('<h2>Tu firma</h2><p class="note">Firma con el dedo dentro del recuadro. Se guarda solo en este móvil.</p><canvas id="pmPad" width="900" height="300" style="width:100%;aspect-ratio:3/1;background:#fff;border:1px solid var(--line);border-radius:12px;touch-action:none"></canvas><div class="row"><button data-act="pmPadClear">Borrar</button><button data-act="pmBack">Cancelar</button><button class="pri" data-act="pmPadSave">Guardar firma</button></div>');
+function pmSignPanel(ctx){
+  signCtx=ctx||null;
+  openSheet('<h2>'+esc(ctx&&ctx.title||'Tu firma')+'</h2><p class="note">'+(ctx&&ctx.note||'Firma con el dedo dentro del recuadro. Se guarda solo en este móvil.')+'</p><canvas id="pmPad" width="900" height="300" style="width:100%;aspect-ratio:3/1;background:#fff;border:1px solid var(--line);border-radius:12px;touch-action:none"></canvas><div class="row"><button data-act="pmPadClear">Borrar</button><button data-act="pmBack">Cancelar</button><button class="pri" data-act="pmPadSave">Guardar firma</button></div>');
   const cv=$('pmPad'),cx=cv.getContext('2d');cx.lineWidth=5;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#14287a';let dn=false;cv.dataset.used='';
   const pt=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height];};
   cv.addEventListener('pointerdown',e=>{dn=true;cv.setPointerCapture(e.pointerId);const [x,y]=pt(e);cx.beginPath();cx.moveTo(x,y);cv.dataset.used='1';});
@@ -649,8 +653,96 @@ async function pmSend(kind){
     if(kind==='mail'&&to){location.href='mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(pmMail.subj)+'&body='+encodeURIComponent(pmMail.body+'\n\n(Adjunta el PDF descargado: '+pmFile.name+')');}
     else toast('PDF guardado en Descargas');return;}
   if(kind==='mail'&&to){try{await navigator.clipboard.writeText(to);toast('Copiado '+to+': pégalo en «Para»');}catch(e){}}
-  const data=kind==='mail'?{files:[pmFile],title:pmMail.subj,text:pmMail.body}:{files:[pmFile],title:'Solicitud de permiso'};
+  const data=kind==='mail'?{files:[pmFile],title:pmMail.subj,text:pmMail.body}:{files:[pmFile],title:pmMail.subj};
   try{await navigator.share(data);}catch(e){}
+}
+
+/* ---------- Impreso de Solicitud de permutas (cambio de turno con un compañero) ----------
+   Se rellena con un cambio ya apuntado (st.swaps) o en blanco. La firma del compañero no se guarda: solo vale para ese PDF. */
+let peS=null,signCtx=null;
+const PE_T={M:'Mañana',T:'Tarde',N:'Noche'};
+function peOpen(id){
+  const pf=st.perfil||{};const s=(id&&(st.swaps||[]).find(x=>x.id===id))||null;
+  const prev=s?(s.pe||((st.swaps||[]).slice().reverse().find(x=>x.pe&&norm(x.with||'')===norm(s.with||''))||{}).pe||{}):{};
+  const tur=c=>PE_T[c]?c:'';
+  peS={id:s?s.id:'',a:{nom:pf.nombre||st.me||'',cat:pf.cat||'',des:pf.destino||'SAMU CCU',eq:pf.equipo||'',tel:pf.tel||'',fec:s?s.date:'',tur:s?tur(s.from):''},
+    b:{nom:prev.nom||(s&&s.with)||'',cat:prev.cat||pf.cat||'',des:prev.des||pf.destino||'SAMU CCU',eq:prev.eq||'',tel:prev.tel||'',fec:s&&s.back||'',tur:s?tur(s.to):''},firmaB:''};
+  peRender();
+}
+function peRender(){
+  const pf=st.perfil||{};const inp='style="width:100%;min-height:42px;border-radius:10px;border:1px solid var(--line);padding:0 10px;font-size:16px;background:var(--bg);color:var(--ink)"';
+  const f=(p,k,l,x)=>'<label class="pmf" style="flex:1;min-width:0">'+l+'<input id="pe'+p+k+'" '+inp+' value="'+esc(peS[p][k]||'')+'" '+(x||'')+'></label>';
+  const two=(a,b)=>'<div style="display:flex;gap:8px">'+a+b+'</div>';
+  const names=allNames().map(n=>n.name).filter(n=>norm(n)!==norm(st.me||''));
+  const firma=(img,n,no)=>'<div class="pmfirma">'+(img?'<img src="'+img+'" alt="Firma"><button data-act="peSign" data-v="'+n+'">Cambiar firma</button><button data-act="peNoSign" data-v="'+n+'">Quitar</button>':'<span>'+no+'</span><button data-act="peSign" data-v="'+n+'">Firmar con el dedo</button>')+'</div>';
+  const blk=(p,lt)=>f(p,'nom','Apellidos y nombre',p==='b'?'list="peNames" autocomplete="off"':'autocomplete="name"')+two(f(p,'fec',lt,'type="date"'),'<label class="pmf" style="flex:1;min-width:0">Turno<select id="pe'+p+'tur" '+inp.replace('width:100%;','width:100%;margin-top:4px;')+'><option value=""></option>'+Object.keys(PE_T).map(c=>'<option value="'+c+'"'+(peS[p].tur===c?' selected':'')+'>'+PE_T[c]+'</option>').join('')+'</select></label>')
+    +two(f(p,'cat','Categoría'),f(p,'tel','Teléfono','type="tel" autocomplete="off"'))+two(f(p,'des','Destino'),f(p,'eq','Equipo'));
+  openSheet('<h2>Impreso de permuta</h2><p class="note">Se genera la <b>Solicitud de permutas</b> en PDF. Los datos se guardan solo en tu app.</p>'
+    +'<h3>Solicitante (yo)</h3>'+blk('a','Día que dejo')+firma(pf.firma,'a','Sin firma: sale para firmar a mano.')
+    +'<h3 style="margin-top:18px">Permutante (compañero)</h3>'+blk('b','Día que le hago')+firma(peS.firmaB,'b','Puede firmar aquí; su firma no se guarda.')
+    +'<datalist id="peNames">'+names.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'
+    +'<label class="pmf">Correo al que se manda (opcional)<input id="peMail" type="email" '+inp+' value="'+esc(pf.mailTo||'')+'" autocomplete="off"></label>'
+    +'<div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="peGo">Crear PDF</button></div>');
+}
+function peRead(){
+  const v=id=>($(id)?$(id).value.trim():'');
+  for(const p of ['a','b'])for(const k of ['nom','cat','des','eq','tel','fec','tur'])peS[p][k]=v('pe'+p+k);
+  const a=peS.a,b=peS.b;st.perfil={...(st.perfil||{}),nombre:a.nom,cat:a.cat,destino:a.des,equipo:a.eq,tel:a.tel,mailTo:v('peMail')};
+  const s=peS.id&&(st.swaps||[]).find(x=>x.id===peS.id);if(s)s.pe={nom:b.nom,cat:b.cat,des:b.des,eq:b.eq,tel:b.tel};
+}
+function peSign(p){
+  peRead();save();
+  pmSignPanel({save:u=>{if(p==='b')peS.firmaB=u;else{st.perfil=st.perfil||{};st.perfil.firma=u;save();}},back:peRender,
+    title:p==='b'?'Firma de '+(peS.b.nom||'tu compañero'):'',note:p==='b'?'Firma con el dedo dentro del recuadro. Solo se usa en este impreso y no se guarda.':''});
+}
+async function pePDF(){
+  await loadJsPDF();const {jsPDF}=window.jspdf;const pf=st.perfil||{};const {a,b}=peS;
+  const doc=new jsPDF({unit:'mm',format:'a4'});const L=18,R=192;const ink=[20,40,120];
+  const t=(x,y,s,o)=>doc.text(String(s),x,y,o||{});
+  const font=(sz,bold)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(sz);};
+  const box=(y1,y2)=>{doc.setLineWidth(0.3);doc.rect(L,y1,R-L,y2-y1);};
+  const head=(y,s)=>{font(12,true);t(L+4,y,s);doc.setLineWidth(0.4);doc.line(L+4,y+0.9,L+4+doc.getTextWidth(s),y+0.9);font(10);};
+  // etiqueta + raya hasta x2 + valor (se encoge si no cabe)
+  const fld=(x,y,lab,x2,v)=>{font(10);t(x,y,lab);const x1=x+doc.getTextWidth(lab)+1.5;doc.setLineWidth(0.2);doc.line(x1,y+0.6,x2,y+0.6);
+    if(!v)return;const w=x2-x1-2;let z=11;doc.setFontSize(z);while(z>6&&doc.getTextWidth(v)>w){z-=0.5;doc.setFontSize(z);}
+    doc.setTextColor(...ink);t(x1+1,y-0.3,v);doc.setTextColor(0);font(10);};
+  const sign=(img,x,y)=>{if(img)try{doc.addImage(img,'PNG',x,y,48,16);}catch(e){}};
+  font(11,true);t(L,22,'SERVICIO DE SALUD');font(8.5);t(L,26,'DEL PRINCIPADO DE ASTURIAS');
+  font(9);t(102,16,'DIRECCIÓN DE ATENCIÓN, EVALUACIÓN Y CUIDADO DE');t(102,20,'LA SALUD');t(102,24,'Servicio de Atención Móvil de Urgencias - SAMU Asturias');
+  font(7.5);t(102,29,'Edif. ESPPA - La Morgal, s/n. 33690 LUGO DE LLANERA (ASTURIAS)');t(102,32.5,'Tel. 985 10 92 62');
+  font(16,true);t(105,44,'SOLICITUD DE PERMUTAS',{align:'center'});
+  const per=(y,title,p,img)=>{box(y,y+45);head(y+7,title);
+    fld(L+4,y+14,'APELLIDOS Y NOMBRE',R-5,p.nom);
+    fld(L+4,y+20.5,'CATEGORÍA',L+68,p.cat);fld(L+72,y+20.5,'DESTINO',L+123,p.des);fld(L+127,y+20.5,'EQUIPO',R-5,p.eq);
+    fld(L+4,y+27,'FECHA',L+68,esD(p.fec));fld(L+72,y+27,'TURNO',L+123,PE_T[p.tur]||'');
+    fld(L+4,y+33.5,'TELÉFONOS DE CONTACTO',L+118,p.tel);
+    t(L+4,y+40.5,'FIRMA');sign(img,L+122,y+28.2);};
+  per(50,'SOLICITANTE',a,pf.firma);per(100,'PERMUTANTE',b,peS.firmaB);
+  box(150,180);head(157,'DATOS DEL CAMBIO');
+  fld(L+4,165,'SOLICITANTE HACE',L+74,esD(b.fec));fld(L+78,165,'DESTINO',L+128,b.des);fld(L+132,165,'TURNO',R-5,PE_T[b.tur]||'');
+  fld(L+4,172,'PERMUTANTE HACE',L+74,esD(a.fec));fld(L+78,172,'DESTINO',L+128,a.des);fld(L+132,172,'TURNO',R-5,PE_T[a.tur]||'');
+  box(190,232);head(198,'INFORME COORDINADOR DE LA UNIDAD');
+  t(L+4,208,'FAVORABLE');t(L+4,214.5,'DESFAVORABLE');doc.setLineWidth(0.3);doc.rect(L+37,203,11,6.2);doc.rect(L+37,209.2,11,6.2);
+  fld(L+66,208,'FIRMA DEL COORDINADOR',R-5,'');fld(L+66,214.5,'FECHA',R-5,'');fld(L+4,225,'MOTIVO DEL INFORME DESFAVORABLE',R-5,'');
+  font(11,true);t(L+2,244,'Recibí:');t(96,244,'LA MORGAL',{align:'center'});font(11);doc.setLineWidth(0.2);doc.line(76,245.5,116,245.5);
+  t(119,244,'a');doc.line(123,245.5,133,245.5);t(135,244,'de');doc.line(141,245.5,174,245.5);t(176,244,'de 20');doc.line(187,245.5,R+2,245.5);
+  t(140,258,'Vº Bº   La Dirección');t(114,282,'Fdo.:');
+  return doc;
+}
+async function peGo(){
+  peRead();const {a,b}=peS;
+  if(!a.nom){toast('Pon tu nombre y apellidos');return;}
+  if(!b.nom){toast('Pon el nombre del compañero');return;}
+  if(!a.fec||!a.tur){toast('Pon el día y el turno que dejas');return;}
+  if(!b.fec||!b.tur){toast('Pon el día y el turno que le haces');return;}
+  save();let doc;try{doc=await pePDF();}catch(e){toast('No se pudo crear el PDF. Abre la app con conexión una vez y vuelve a probar.');return;}
+  const fn='permuta-'+a.fec+'.pdf';pmFile=new File([doc.output('blob')],fn,{type:'application/pdf'});
+  const x=p=>esD(p.fec)+' ('+PE_T[p.tur].toLowerCase()+')';
+  pmMail={subj:'Solicitud de permuta – '+a.nom+' y '+b.nom+' – '+esD(a.fec),
+    body:'Buenos días:\n\nAdjunto la solicitud de permuta con '+b.nom+':\n\n- '+b.nom+' hace mi turno del '+x(a)+'.\n- Yo hago su turno del '+x(b)+'.\n\nUn saludo,\n'+a.nom};
+  const to=(st.perfil||{}).mailTo||'';
+  openSheet('<h2>Impreso listo</h2><p>'+esc(fn)+'</p>'+(to?'<p class="note"><b>Enviar por correo</b> copia <b>'+esc(to)+'</b>: en Outlook mantén pulsado el campo <b>Para</b> y pega.</p>':'')
+    +'<div class="row" style="flex-direction:column;align-items:stretch"><button class="pri" data-act="pmMail">Enviar por correo</button><button data-act="pmShare">Compartir (WhatsApp u otra app)</button><button data-act="pmSave">Guardar PDF en el móvil</button><button data-act="peBack">Volver al impreso</button><button data-act="close">Cerrar</button></div>');
 }
 
 /* ---------- Rotación de 49 días ----------
@@ -1124,8 +1216,11 @@ function wizApply(){
   put(wz.me,wz.y,wz.m,wz.d,'');if(known)put(wz.other,wz.y,wz.m,wz.d,wz.c);
   put(wz.me,r.y,r.m,r.d,r.c);if(known)put(wz.other,r.y,r.m,r.d,'');
   const ds=(y,m,d)=>{const [a,b,c]=dOf(y,m,d);return key(a,b)+'-'+String(c).padStart(2,'0');};
-  (st.swaps??=[]).push({id:Date.now().toString(36),p:norm(wz.me),date:ds(wz.y,wz.m,wz.d),back:ds(r.y,r.m,r.d),with:wz.other,dir:'ok',from:wz.c,to:r.c,ops});
-  undoStack=[];save();closeSheet();render();toast('Cambio hecho con '+wz.other);wz=null;
+  const id=Date.now().toString(36);(st.swaps??=[]).push({id,p:norm(wz.me),date:ds(wz.y,wz.m,wz.d),back:ds(r.y,r.m,r.d),with:wz.other,dir:'ok',from:wz.c,to:r.c,ops});
+  undoStack=[];save();closeSheet();render();
+  if(!isMe())toast('Cambio hecho con '+wz.other);
+  else openSheet('<h2>Cambio hecho con '+esc(wz.other)+'</h2><p>Ya está en tu calendario. ¿Quieres sacar ahora la solicitud de permuta con los datos de este cambio?</p><div class="row"><button data-act="close">Ahora no</button><button class="pri" data-act="peNew" data-v="'+id+'">Rellenar impreso</button></div>');
+  wz=null;
 }
 function swapAt(d){const ds_=key(curY,curM)+'-'+String(d).padStart(2,'0');return swapsOf().find(s=>s.date===ds_||s.back===ds_);}
 function swapUndo(id){
@@ -1140,7 +1235,7 @@ function renderSwaps(){
   const pend=list.filter(s=>s.dir!=='ok');const deben=pend.filter(s=>s.dir==='deben').length,debo=pend.filter(s=>s.dir==='debo').length;
   const lab=c=>T(c)?T(c).l:(c||'libre');
   el.innerHTML='<h3>Cambios de turno</h3><p class="lead">'+list.length+' cambio'+(list.length>1?'s':'')+' en tu calendario. Toca un día con ⇄ para verlo o deshacerlo.</p><div class="disp">'+list.map(s=>{const [y,m,d]=s.date.split('-').map(Number);
-    return '<div class="r sw-r'+(s.dir==='ok'?' done':'')+'"><span><b>'+d+' '+MES[m-1].slice(0,3)+' '+y+'</b> · '+esc(s.with||'—')+'<br><small>'+(s.ops&&s.back?(()=>{const [y2,m2,d2]=s.back.split('-').map(Number);return 'Te hace tu '+esc(lab(s.from).toLowerCase())+' · tú le haces su '+esc(lab(s.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2);})():esc(lab(s.from))+' → '+esc(lab(s.to))+(s.note?' · '+esc(s.note):''))+'</small></span><span class="sw-a">'+(s.ops?'<button data-swundo="'+s.id+'">Deshacer</button>':'<button data-swdel="'+s.id+'" aria-label="Borrar">✕</button>')+'</span></div>';}).join('')+'</div>';
+    return '<div class="r sw-r'+(s.dir==='ok'?' done':'')+'"><span><b>'+d+' '+MES[m-1].slice(0,3)+' '+y+'</b> · '+esc(s.with||'—')+'<br><small>'+(s.ops&&s.back?(()=>{const [y2,m2,d2]=s.back.split('-').map(Number);return 'Te hace tu '+esc(lab(s.from).toLowerCase())+' · tú le haces su '+esc(lab(s.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2);})():esc(lab(s.from))+' → '+esc(lab(s.to))+(s.note?' · '+esc(s.note):''))+'</small></span><span class="sw-a">'+(isMe()?'<button data-act="peNew" data-v="'+s.id+'">PDF</button>':'')+(s.ops?'<button data-swundo="'+s.id+'">Deshacer</button>':'<button data-swdel="'+s.id+'" aria-label="Borrar">✕</button>')+'</span></div>';}).join('')+'</div>';
 }
 
 // ---- Mis días (lo que te corresponde) y planificador ----
@@ -1368,7 +1463,7 @@ function editDay(d){
   noteAdd.editing=null;
   const mo=monthOf(viewName(),key(curY,curM));const c=mo.days[d]||'';const o=mo.sh?(mo.orig[d]||''):null;
   const lab=x=>{const t=T(x);return t?t.l:(x||'libre');};
-  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+notesHtml(d)+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small><button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+(isMe()?'<button data-act="pmStart">Pedir permiso</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
+  openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+'</b>'+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+notesHtml(d)+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small>'+(isMe()?'<button class="pri" data-act="peNew" data-v="'+sw_.id+'">Impreso de permuta (PDF)</button>':'')+'<button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+(isMe()?'<button data-act="pmStart">Pedir permiso</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
   editDay.d=d;
   if(isMe()){const ds=dsOf(curY,curM,d);const cur=reqOf(viewName(),ds);
     if(cur||(c&&!isW(c))){const pn=$('panel');const rows=pn.querySelectorAll('.row');const last=rows[rows.length-1];
@@ -1431,8 +1526,14 @@ document.addEventListener('click',e=>{
   else if(a==='pmSign'){pmRead();save();pmSignPanel();}
   else if(a==='pmNoSign'){pmRead();if(st.perfil)delete st.perfil.firma;save();pmRender();}
   else if(a==='pmPadClear'){const cv=$('pmPad');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv.dataset.used='';}
-  else if(a==='pmBack'){pmRender();}
-  else if(a==='pmPadSave'){const cv=$('pmPad');if(!cv.dataset.used){toast('Firma dentro del recuadro');return;}st.perfil=st.perfil||{};st.perfil.firma=cv.toDataURL('image/png');save();pmRender();}
+  else if(a==='pmBack'){signCtx?signCtx.back():pmRender();}
+  else if(a==='peTop'){peOpen('');}
+  else if(a==='peNew'){peOpen(b.dataset.v);}
+  else if(a==='peGo'){peGo();}
+  else if(a==='peBack'){peRender();}
+  else if(a==='peSign'){peSign(b.dataset.v);}
+  else if(a==='peNoSign'){peRead();if(b.dataset.v==='b')peS.firmaB='';else if(st.perfil)delete st.perfil.firma;save();peRender();}
+  else if(a==='pmPadSave'){const cv=$('pmPad');if(!cv.dataset.used){toast('Firma dentro del recuadro');return;}if(signCtx){signCtx.save(cv.toDataURL('image/png'));signCtx.back();return;}st.perfil=st.perfil||{};st.perfil.firma=cv.toDataURL('image/png');save();pmRender();}
   else if(a==='wzGo'){wizApply();}
   else if(a==='wzNext'){wizConfirm();}
   else if(a==='noteAdd'){noteAdd();}
@@ -1518,7 +1619,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='5 dic, 00:23';
+const APP_BUILD='7 dic, 08:05';
 async function forceUpdate(){
   const b=$('updBtn');if(b){b.disabled=true;b.textContent='Buscando…';}
   try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const txt=await r.text();
