@@ -126,6 +126,7 @@ main{padding-block:4px 48px}
 .day .rqb{order:1;align-self:flex-start;display:inline-flex;align-items:center;gap:2px;margin-top:3px;height:17px;padding:0 5px;border-radius:9px;font:700 10.5px/1 Barlow,sans-serif;background:#ffc000;color:#2a1d00;white-space:nowrap;max-width:100%;overflow:hidden}.day .n{order:0}@media(max-width:600px){.day .rqb .rqt{display:none}.day .rqb{font-size:12px;height:18px;padding:0 6px}}
 .acsw,.pick .acsw{background:light-dark(#14201b,#e9efeb);color:light-dark(#fff,#14201b)}.day .acb{order:1;align-self:flex-start;margin-top:3px;padding:3px 6px;border-radius:9px;font:700 11px/1 Barlow,sans-serif;background:#14201b;color:#fff}
 .day.rq-c .rqb{background:#1f8f4e;color:#fff}.day.rq-d .rqb{background:#c0392b;color:#fff}
+.btnl{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration:none}.btnl.pri{background:var(--ink);color:var(--bg)}
 .icsol{margin:0 0 14px;padding-left:22px;display:grid;gap:8px}
 .rqbox{margin:12px 0;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}.rqbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rqbtns button{min-height:38px;padding:0 12px;border-radius:999px}.rqnow{font-weight:700}
 .rqsum{margin:10px 0 0;font-size:14px}
@@ -1595,22 +1596,43 @@ async function checkUpd(){
   if(!APP_TS||!(onPages||inApk)||Date.now()-updLast<60000)return;updLast=Date.now();
   try{const r=await fetch((inApk?CQ_URL:'')+'index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)return;
     const m=(await r.text()).match(/APP_TS=\+'(\d+)'/);updNew=m?+m[1]:0;
-    if(updNew>APP_TS&&updNew!==updOff){$('instBar').hidden=true;$('updGo').textContent=inApk?'Descargar':'Actualizar';$('updBar').hidden=false;}
+    if(updNew>APP_TS&&updNew!==updOff){$('instBar').hidden=true;$('updBar').hidden=false;}
   }catch(e){updLast=0;}
 }
-$('updGo').addEventListener('click',()=>{if(inApk){location.href='https://github.com/losdelasclaras/turnos-112/releases/latest/download/MisTurnos.apk';return;}$('updBar').hidden=true;forceUpdate();});
+$('updGo').addEventListener('click',()=>{$('updBar').hidden=true;forceUpdate();});
 $('updX').addEventListener('click',()=>{updOff=updNew;$('updBar').hidden=true;showInst();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd();});
 setInterval(()=>{if(!document.hidden)checkUpd();},18e5);setTimeout(checkUpd,1500);
 async function forceUpdate(){
-  const b=$('updBtn');if(b){b.disabled=true;b.textContent='Buscando…';}
-  try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const txt=await r.text();
-    const m=txt.match(/const APP_BUILD='([^']*)'/);const nv=m?m[1]:'';
-    if('caches' in window){for(const k of await caches.keys())if(k.startsWith('turnos-v')){const c=await caches.open(k);await c.put('index.html',new Response(txt,{headers:{'content-type':'text/html; charset=utf-8'}}));}}
-    try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)await reg.update();}catch(e){}
-    if(nv&&nv===APP_BUILD){toast('Ya tienes la última versión ('+APP_BUILD+')');if(b){b.disabled=false;b.textContent='Buscar actualización';}return;}
-    toast('Actualizando…');setTimeout(()=>location.reload(),400);
-  }catch(e){toast('Sin conexión: prueba cuando tengas internet');if(b){b.disabled=false;b.textContent='Buscar actualización';}}
+  if(inApk){apkPanel();return;}
+  const b=$('updBtn');const libre=()=>{if(b){b.disabled=false;b.textContent='Buscar actualización';}};
+  if(b){b.disabled=true;b.textContent='Buscando…';}
+  let txt='';
+  for(let i=0;i<2&&!txt;i++){try{const r=await fetch('index.html?u='+Date.now(),{cache:'no-store'});if(r.ok)txt=await r.text();}catch(e){}if(!txt&&!i)await new Promise(r=>setTimeout(r,800));}
+  if(!txt){
+    if(navigator.onLine===false){toast('Sin conexión: prueba cuando tengas internet');libre();return;}
+    toast('No se pudo comprobar. Reabriendo la app…');setTimeout(()=>location.reload(),900);return;
+  }
+  // si el móvil no deja guardar (memoria llena), se actualiza igual
+  try{if('caches' in window)for(const k of await caches.keys())if(k.startsWith('turnos-v')){const c=await caches.open(k);await c.put('index.html',new Response(txt,{headers:{'content-type':'text/html; charset=utf-8'}}));}}catch(e){}
+  try{const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(reg)await Promise.race([reg.update(),new Promise(r=>setTimeout(r,4000))]);}catch(e){}
+  const m=txt.match(/const APP_BUILD='([^']*)'/);const nv=m?m[1]:'';
+  if(nv&&nv===APP_BUILD){toast('Ya tienes la última versión ('+APP_BUILD+')');libre();return;}
+  toast('Actualizando…');setTimeout(()=>location.reload(),400);
+}
+/* La APK no puede actualizarse sola: se ofrece pasar a la app web con todos los datos (van en el enlace, no salen del móvil) */
+async function bkLink(){
+  const d={...st,sheets:{}};for(const k in st.sheets)if(!st.sheets[k].rot)d.sheets[k]=st.sheets[k];
+  const mk=async()=>CQ_URL+'#bk='+b64u(await zip(JSON.stringify({app:'misturnos112',copia:1,at:new Date().toISOString(),data:d})));
+  let l=await mk();if(l.length>250000&&d.perfil){d.perfil={...d.perfil};delete d.perfil.firma;l=await mk();}
+  return l.length>400000?CQ_URL:l;
+}
+async function apkPanel(){
+  let l=CQ_URL;try{l=await bkLink();}catch(e){}
+  const con=l!==CQ_URL;
+  openSheet('<h2>Tienes instalada la APK</h2><p>La APK no se actualiza sola y no deja compartir ni guardar los PDF. La app del enlace es igual, pero sí hace todo eso.</p>'
+    +'<p>'+(con?'Al pulsar el botón se abre en el navegador <b>con todos tus datos</b>: dale a <b>Restaurar</b>, comprueba que está todo e instálala. Después ya puedes borrar esta.':'Ábrela en el navegador e instálala. No borres esta hasta tener allí tus datos.')+'</p>'
+    +'<div class="row" style="flex-direction:column;align-items:stretch"><a class="btnl pri" href="'+l+'">Pasarme a la app buena</a><a class="btnl" href="https://github.com/losdelasclaras/turnos-112/releases/latest/download/MisTurnos.apk">Seguir con la APK: descargar la última</a><button data-act="close">Cerrar</button></div><p class="note">Si descargas la APK, instálala encima <b>sin desinstalar</b>: al desinstalar se borran tus datos. Para pasarte, ten Chrome como navegador.</p>');
 }
 {const v=$('appVer');if(v)v.textContent=APP_BUILD;}
 /* PDF compartido desde WhatsApp, correo… (Android: Compartir › Mis turnos) */
@@ -1635,6 +1657,9 @@ window.importShared=(name,b64)=>{
 try{if(fillRotation()){st.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(st));}}catch(e){console.error(e)}
 render();
 if(/#cq=/.test(location.hash)){const h=location.hash;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}cqFromText(h);}
+function bkHash(){const m=location.hash.match(/#bk=([A-Za-z0-9_-]+)/);if(!m)return;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  (async()=>{try{const t=await unzip(ub64(m[1]));await bkRead(new Blob([t]));}catch(e){toast('El enlace con tus datos llegó incompleto');}})();}
+bkHash();window.addEventListener('hashchange',bkHash);
 
 (async()=>{
   try{
