@@ -103,6 +103,7 @@ main{padding-block:4px 48px}
 .day .ob{position:absolute;top:5px;right:6px;min-width:18px;height:18px;padding:0 3px;border-radius:5px;font:700 12px/18px Barlow,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card);text-decoration:line-through}
 .day.ed:has(.ob)::after{display:none}
 .day .fs{display:inline-block;font-size:13px;line-height:1;color:inherit;opacity:1}
+.amb{display:inline-flex;align-items:center;gap:2px;height:16px;padding:0 4px 0 3px;border-radius:5px;color:#fff;font:700 11px/1 Barlow,sans-serif;vertical-align:1px;opacity:1;margin-left:3px;box-shadow:0 0 0 1.5px #fff}.amb svg{width:17px;height:12px}
 .day .fb{display:inline-block;font:700 11px/1 Barlow,sans-serif;padding:2px 4px;border-radius:4px;background:#1e63d6;color:#fff;vertical-align:1px;opacity:1}
 .day:not(.has).fest{background:light-dark(#e8f0fd,#16233a)}
 .day.ed::after{content:"";position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.7}
@@ -325,13 +326,6 @@ function parseSheet(items){
     if(r)r.t.push(t);else rows.push({y:t.y,t:[t]});
   }
   rows.forEach(r=>r.t.sort((a,b)=>a.x-b.x));
-  // month / year
-  let month=-1,year=null;
-  const all=toks.map(t=>norm(t.s));
-  for(const a of all){const i=MESES.indexOf(a.replace(/[^A-Z]/g,''));if(i>=0&&month<0)month=i;}
-  for(const a of all){if(/^20\d\d$/.test(a)){year=+a;break;}}
-  const m2=all.join(' ').match(/(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s*(20\d\d)/);
-  if(m2){month=MESES.indexOf(m2[1]);year=+m2[2];}
   // day row: numeric tokens forming exactly 1..N in x order
   let dayRow=null;
   for(const r of rows){
@@ -340,10 +334,30 @@ function parseSheet(items){
     if(nums.every((t,i)=>+t.s===i+1)){dayRow={y:r.y,cols:nums.map(t=>({d:+t.s,c:t.x+t.w/2}))};break;}
   }
   if(!dayRow) throw new Error('No encuentro la fila de días (1, 2, 3…) en el documento.');
+  // month / year: primero en la cabecera (encima de la fila de días), para no confundir apellidos como «Mayo»
+  let month=-1,year=null;
+  const headT=toks.filter(t=>t.y<=dayRow.y+2);
+  for(const src of [headT,toks]){if(month>=0)break;for(const t of src){const i=MESES.indexOf(norm(t.s).replace(/[^A-Z]/g,''));if(i>=0){month=i;break;}}}
+  const all=toks.map(t=>norm(t.s));
+  for(const a of all){if(/^20\d\d$/.test(a)){year=+a;break;}}
+  const m2=all.join(' ').match(/(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s*(20\d\d)/);
+  if(m2){month=MESES.indexOf(m2[1]);year=+m2[2];}
+  if(year==null){ // fecha «actualizada a» dd/mm/aaaa
+    for(const a of all){const f=a.match(/^(\d{1,2})\/(\d{1,2})\/(20\d\d)$/);if(f){year=+f[3];const fm=+f[2]-1;if(month>=0){if(fm-month>6)year++;else if(month-fm>6)year--;}break;}}
+  }
   const cols=dayRow.cols;
   const step=(cols[cols.length-1].c-cols[0].c)/(cols.length-1);
   const left=cols[0].c-step*0.75;
   const SKIP=/^(OPERADOR|MANANA|TARDE|NOCHE|TOTAL)/;
+  // Algunas carteleras escriben el código pegado a la izquierda de la casilla y el número del día a la derecha:
+  // se mide ese desplazamiento (mediana) y, si es grande, se usa el inicio de cada código para asignar el día.
+  const isCode=t=>/^[A-ZÑ]{1,3}\d{0,2}$/.test(t.s.toUpperCase());
+  const offs=[];
+  for(const r of rows){if(r.y<=dayRow.y+1)continue;for(const t of r.t){if(t.x<left||!isCode(t))continue;const cx=t.x+t.w/2;let bd=1e9,bo=0;for(const c of cols){const d=Math.abs(c.c-cx);if(d<bd){bd=d;bo=cx-c.c;}}offs.push(bo);}}
+  offs.sort((a,b)=>a-b);const medC=offs.length?offs[offs.length>>1]:0;
+  let shiftX=null;
+  if(medC<-step*0.3){const so=[];for(const r of rows){if(r.y<=dayRow.y+1)continue;for(const t of r.t){if(t.x<left||!isCode(t))continue;const ph=((t.x-cols[0].c)%step+step)%step;so.push(ph>0?ph-step:0);}}
+    so.sort((a,b)=>a-b);shiftX=so[so.length>>1];}
   const people=[];
   for(const r of rows){
     if(r.y<=dayRow.y+1)continue;
@@ -351,18 +365,20 @@ function parseSheet(items){
     if(!nameT.length)continue;
     const name=nameT.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();
     if(!/[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}/.test(name)||SKIP.test(norm(name)))continue;
-    const days={};
+    const days={},pos={};
     for(const t of r.t){
       if(t.x+t.w<left+1)continue;
-      const cx=t.x+t.w/2;
+      const cx=shiftX==null?t.x+t.w/2:t.x-shiftX;
       let best=null,bd=1e9;
       for(const c of cols){const d=Math.abs(c.c-cx);if(d<bd){bd=d;best=c;}}
       if(!best||bd>step*0.5)continue;
-      const code=t.s.toUpperCase().replace(/[^A-ZÑ]/g,'');
+      const up=t.s.toUpperCase();
+      const code=up.replace(/[^A-ZÑ]/g,'');
       if(!code)continue;
       days[best.d]=code;
+      const pn=up.match(/^[A-ZÑ]+(\d{2})$/);if(pn)pos[best.d]=pn[1]; // puesto: 65 emisora, 68 contraemisora
     }
-    people.push({name,days});
+    people.push(Object.keys(pos).length?{name,days,pos}:{name,days});
   }
   return {month,year,nDays:cols.length,people};
 }
@@ -513,6 +529,10 @@ const sty=c=>{const t=T(c);const col=t?hex(t.col):'';return c?(t?'background:'+c
 const viewName=()=>st.view||st.me;
 const isMe=()=>!st.view||norm(st.view)===norm(st.me);
 function rowOf(sh,name){if(!sh||!name)return null;const q=norm(name);return sh.people.find(p=>norm(p.name)===q)||sh.people.find(p=>norm(p.name).includes(q)||q.includes(norm(p.name)))||null;}
+// Puesto del día según la cartelera (65 emisora, 68 contraemisora). Solo si ese día sigue con el turno de la hoja.
+const AMB={'65':{l:'Emisora',col:'#d62828'},'68':{l:'Contraemisora',col:'#1e63d6'}};
+function posOf(name,k,d){const row=rowOf(st.sheets[k],name);const p=row&&row.pos&&row.pos[d];if(!p)return '';const ed=(st.edits[norm(name||'')]||{})[k]||{};if(Object.prototype.hasOwnProperty.call(ed,d)&&ed[d]!==row.days[d])return '';return p;}
+function ambB(p){if(!p)return '';const a=AMB[p]||{l:'Puesto '+p,col:'#6b7280'};return '<span class="amb" style="background:'+a.col+'" title="'+esc(a.l)+' ('+esc(p)+')"><svg viewBox="0 0 24 16" aria-hidden="true"><path fill="#fff" d="M1 3h13v10H1zM14 6h5l4 4v3h-9z"/><path fill="'+a.col+'" d="M6.5 5h2v2h2v2h-2v2h-2V9h-2V7h2z"/><circle cx="5" cy="13.5" r="2" fill="#fff" stroke="'+a.col+'"/><circle cx="18" cy="13.5" r="2" fill="#fff" stroke="'+a.col+'"/></svg>'+esc(p)+'</span>';}
 function monthOf(name,k){
   const sh=st.sheets[k],row=rowOf(sh,name),orig=row?row.days:{};
   const ed=(st.edits[norm(name||'')]||{})[k]||{};
@@ -810,12 +830,12 @@ async function cqLink(){
   const sh=fullSheets();const ks=Object.keys(sh).sort();if(!ks.length)return null;
   const names=[];for(const k of ks)for(const p of sh[k].people)if(!names.includes(p.name))names.push(p.name);
   const m={};for(const k of ks){const [y,mo]=k.split('-').map(Number);const nd=nDays(y,mo-1);const idx={};for(const p of sh[k].people)idx[p.name]=p;
-    m[k]={s:sh[k].src||'',r:names.map(n=>{const p=idx[n];if(!p)return null;const a=[];for(let d=1;d<=nd;d++)a.push(p.days[d]||'');return a.join(',');})};}
+    m[k]={s:sh[k].src||'',r:names.map(n=>{const p=idx[n];if(!p)return null;const a=[];for(let d=1;d<=nd;d++)a.push((p.days[d]||'')+(p.days[d]&&p.pos&&p.pos[d]||''));return a.join(',');})};}
   return CQ_URL+'#cq='+b64u(await zip(JSON.stringify({v:1,n:names,m})));
 }
 async function cqDecode(code){
   const o=JSON.parse(await unzip(ub64(code)));if(!o||o.v!==1||!Array.isArray(o.n))throw 0;
-  const sheets={};for(const k in o.m){const e=o.m[k];const people=[];e.r.forEach((row,i)=>{if(row==null)return;const days={};row.split(',').forEach((c,j)=>{if(c)days[j+1]=c;});people.push({name:o.n[i],days});});sheets[k]={src:e.s||'PDF',at:'',people};}
+  const sheets={};for(const k in o.m){const e=o.m[k];const people=[];e.r.forEach((row,i)=>{if(row==null)return;const days={},pos={};row.split(',').forEach((c,j)=>{const q=c.match(/^(\D+)(\d+)$/);if(q){days[j+1]=q[1];pos[j+1]=q[2];}else if(c)days[j+1]=c;});people.push(Object.keys(pos).length?{name:o.n[i],days,pos}:{name:o.n[i],days});});sheets[k]={src:e.s||'PDF',at:'',people};}
   return {app:'misturnos112',cuadrante:1,sheets};
 }
 async function cqFromText(t){
@@ -848,7 +868,7 @@ function importCuadrante(obj){
     if(isFull(ex))continue; // la que ya tienes se queda
     if(ex&&!ex.rot){ // hoja personal: se queda y se añaden los demás
       for(const p of inc.people)if(!rowOf(ex,p.name))ex.people.push({name:p.name,days:{...p.days}});n++;continue;}
-    st.sheets[k]={src:inc.src||'PDF',at:inc.at||'',people:inc.people.map(p=>({name:String(p.name),days:{...p.days}}))};n++;}
+    st.sheets[k]={src:inc.src||'PDF',at:inc.at||'',people:inc.people.map(p=>p.pos?{name:String(p.name),days:{...p.days},pos:{...p.pos}}:{name:String(p.name),days:{...p.days}})};n++;}
   const r=fillRotation();save();
   const ks=Object.keys(st.sheets).sort();if(ks.length&&!st.me){const l=ks.filter(k=>isFull(st.sheets[k])).pop()||ks[0];curY=+l.slice(0,4);curM=+l.slice(5)-1;}
   render();closeSheet();
@@ -941,7 +961,7 @@ function render(){
     const today=d===now.getDate()&&curM===now.getMonth()&&curY===now.getFullYear();
     const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);const fk=festKind(curY,curM,d,c);if(fk)(fcnt[fk]=(fcnt[fk]||0)+1);{const pv=payOf(curY,curM,d,c);if(pv)payM+=pv[1];}const ds_=k+'-'+String(d).padStart(2,'0');const swo=swapsOf().find(s=>s.date===ds_||s.back===ds_);const sw=!!swo;const swn=swo&&swo.with?cap(String(swo.with).toLowerCase().split(/\s+/)[0]):'';
     const rq=reqOf(vn,ds_),ac=acOf(vn,ds_,c);if(ac)acN++;
-    h+='<button class="day'+(rq?' rq-'+rq:'')+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ac?' (autocobertura)':'')+(ed?' (cambiado)':'')+(rq?' ('+RQ[rq][0].toLowerCase()+')':'')+'">'+(swn?'<span class="swn">⇄'+esc(swn)+'</span>':'')+(()=>{const nl=notesOf(curY,curM,d);return nl.length?'<span class="nt" title="'+esc(nl.map(x=>(x.t?x.t+' ':'')+x.txt).join(' · '))+'">'+esc(nl[0].txt)+(nl.length>1?' +'+(nl.length-1):'')+'</span>':'';})()+(ac?'<span class="acb" title="Autocobertura">AC</span>':'')+(rq?'<span class="rqb" title="'+RQ[rq][0]+'">'+RQ[rq][1]+'<span class="rqt"> '+RQ[rq][0]+'</span></span>':'')+'<span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(sw&&!swn?' <span class="sb" title="Cambio">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
+    h+='<button class="day'+(rq?' rq-'+rq:'')+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ac?' (autocobertura)':'')+(ed?' (cambiado)':'')+(rq?' ('+RQ[rq][0].toLowerCase()+')':'')+'">'+(swn?'<span class="swn">⇄'+esc(swn)+'</span>':'')+(()=>{const nl=notesOf(curY,curM,d);return nl.length?'<span class="nt" title="'+esc(nl.map(x=>(x.t?x.t+' ':'')+x.txt).join(' · '))+'">'+esc(nl[0].txt)+(nl.length>1?' +'+(nl.length-1):'')+'</span>':'';})()+(ac?'<span class="acb" title="Autocobertura">AC</span>':'')+(rq?'<span class="rqb" title="'+RQ[rq][0]+'">'+RQ[rq][1]+'<span class="rqt"> '+RQ[rq][0]+'</span></span>':'')+'<span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(()=>{const ps=posOf(vn,k,d);return ps?' '+ambB(ps):'';})()+(sw&&!swn?' <span class="sb" title="Cambio">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
   }
   $('days').innerHTML=h;fitDays();
   const pChip=payM?'<button class="chip pchip" data-act="payEdit">Pluses del mes <b>'+eur(payM)+'</b></button>':'';
@@ -1143,7 +1163,7 @@ function crewHtml(y,m,d,myCode){
   const lab=c=>c===''?'Libres':c==='~SAL'?'Salen de noche':(T(c)?T(c).l:c);
   const blocks=order.filter(c=>g[c]&&g[c].length).map(c=>{const t=T(c);const sw=c==='~SAL'?'<span class="mini-sw" style="background:var(--line)">S</span>':c===''?'<span class="mini-sw" style="background:var(--line)">L</span>':'<span class="mini-sw" style="background:'+hex(t?t.col:'#6b7280')+';color:'+inkOn(t?t.col:'#6b7280')+'">'+esc(c)+'</span>';
     const tag=c==='~SAL'?' · noche el día anterior, no disponibles':w&&c===''?' · pueden cubrirte':(w&&c===myCode?' · contigo':'');
-    return '<details'+((w&&c==='')||(!w&&c==='')?'':'')+(c===''||c===myCode?' open':'')+'><summary>'+sw+' '+esc(lab(c))+' <b>'+g[c].length+'</b><span class="tg">'+tag+'</span></summary><div class="ppl">'+g[c].map(n=>'<span>'+esc(n)+'</span>').join('')+'</div></details>';}).join('');
+    return '<details'+((w&&c==='')||(!w&&c==='')?'':'')+(c===''||c===myCode?' open':'')+'><summary>'+sw+' '+esc(lab(c))+' <b>'+g[c].length+'</b><span class="tg">'+tag+'</span></summary><div class="ppl">'+g[c].map(n=>'<span>'+esc(n)+(c&&c!=='~SAL'?ambB(posOf(n,key(y,m),d)):'')+'</span>').join('')+'</div></details>';}).join('');
   return '<div class="crew"><div class="ct">Ese día en la cartelera'+(w?' · para buscar cambio, mira los libres':'')+'</div>'+blocks+'</div>';
 }
 
@@ -1524,7 +1544,7 @@ function proceed(){
   const done=pending.slice();pending=[];closeSheet();
   for(const r of done){
     const k=key(r.year,r.month);
-    st.sheets[k]={src:r.src,at:new Date().toISOString(),people:r.people.map(p=>({name:p.name,days:{...p.days}}))};
+    st.sheets[k]={src:r.src,at:new Date().toISOString(),people:r.people.map(p=>p.pos?{name:p.name,days:{...p.days},pos:{...p.pos}}:{name:p.name,days:{...p.days}})};
     for(const p in st.edits){const ek=st.edits[p][k];if(!ek)continue;const row=rowOf(st.sheets[k],p);
       for(const d in ek)if(((row&&row.days[d])||'')===ek[d])delete ek[d];
       if(!Object.keys(ek).length)delete st.edits[p][k];}
@@ -1755,7 +1775,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='14 dic, 09:17',APP_TS=+'1797236269'||0;
+const APP_BUILD='14 dic, 11:19',APP_TS=+'1797243583'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){

@@ -17,13 +17,6 @@ function parseSheet(items){
     if(r)r.t.push(t);else rows.push({y:t.y,t:[t]});
   }
   rows.forEach(r=>r.t.sort((a,b)=>a.x-b.x));
-  // month / year
-  let month=-1,year=null;
-  const all=toks.map(t=>norm(t.s));
-  for(const a of all){const i=MESES.indexOf(a.replace(/[^A-Z]/g,''));if(i>=0&&month<0)month=i;}
-  for(const a of all){if(/^20\d\d$/.test(a)){year=+a;break;}}
-  const m2=all.join(' ').match(/(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s*(20\d\d)/);
-  if(m2){month=MESES.indexOf(m2[1]);year=+m2[2];}
   // day row: numeric tokens forming exactly 1..N in x order
   let dayRow=null;
   for(const r of rows){
@@ -32,10 +25,30 @@ function parseSheet(items){
     if(nums.every((t,i)=>+t.s===i+1)){dayRow={y:r.y,cols:nums.map(t=>({d:+t.s,c:t.x+t.w/2}))};break;}
   }
   if(!dayRow) throw new Error('No encuentro la fila de días (1, 2, 3…) en el documento.');
+  // month / year: primero en la cabecera (encima de la fila de días), para no confundir apellidos como «Mayo»
+  let month=-1,year=null;
+  const headT=toks.filter(t=>t.y<=dayRow.y+2);
+  for(const src of [headT,toks]){if(month>=0)break;for(const t of src){const i=MESES.indexOf(norm(t.s).replace(/[^A-Z]/g,''));if(i>=0){month=i;break;}}}
+  const all=toks.map(t=>norm(t.s));
+  for(const a of all){if(/^20\d\d$/.test(a)){year=+a;break;}}
+  const m2=all.join(' ').match(/(ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE)\s*(20\d\d)/);
+  if(m2){month=MESES.indexOf(m2[1]);year=+m2[2];}
+  if(year==null){ // fecha «actualizada a» dd/mm/aaaa
+    for(const a of all){const f=a.match(/^(\d{1,2})\/(\d{1,2})\/(20\d\d)$/);if(f){year=+f[3];const fm=+f[2]-1;if(month>=0){if(fm-month>6)year++;else if(month-fm>6)year--;}break;}}
+  }
   const cols=dayRow.cols;
   const step=(cols[cols.length-1].c-cols[0].c)/(cols.length-1);
   const left=cols[0].c-step*0.75;
   const SKIP=/^(OPERADOR|MANANA|TARDE|NOCHE|TOTAL)/;
+  // Algunas carteleras escriben el código pegado a la izquierda de la casilla y el número del día a la derecha:
+  // se mide ese desplazamiento (mediana) y, si es grande, se usa el inicio de cada código para asignar el día.
+  const isCode=t=>/^[A-ZÑ]{1,3}\d{0,2}$/.test(t.s.toUpperCase());
+  const offs=[];
+  for(const r of rows){if(r.y<=dayRow.y+1)continue;for(const t of r.t){if(t.x<left||!isCode(t))continue;const cx=t.x+t.w/2;let bd=1e9,bo=0;for(const c of cols){const d=Math.abs(c.c-cx);if(d<bd){bd=d;bo=cx-c.c;}}offs.push(bo);}}
+  offs.sort((a,b)=>a-b);const medC=offs.length?offs[offs.length>>1]:0;
+  let shiftX=null;
+  if(medC<-step*0.3){const so=[];for(const r of rows){if(r.y<=dayRow.y+1)continue;for(const t of r.t){if(t.x<left||!isCode(t))continue;const ph=((t.x-cols[0].c)%step+step)%step;so.push(ph>0?ph-step:0);}}
+    so.sort((a,b)=>a-b);shiftX=so[so.length>>1];}
   const people=[];
   for(const r of rows){
     if(r.y<=dayRow.y+1)continue;
@@ -43,18 +56,20 @@ function parseSheet(items){
     if(!nameT.length)continue;
     const name=nameT.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();
     if(!/[A-Za-zÁÉÍÓÚÑáéíóúñ]{2}/.test(name)||SKIP.test(norm(name)))continue;
-    const days={};
+    const days={},pos={};
     for(const t of r.t){
       if(t.x+t.w<left+1)continue;
-      const cx=t.x+t.w/2;
+      const cx=shiftX==null?t.x+t.w/2:t.x-shiftX;
       let best=null,bd=1e9;
       for(const c of cols){const d=Math.abs(c.c-cx);if(d<bd){bd=d;best=c;}}
       if(!best||bd>step*0.5)continue;
-      const code=t.s.toUpperCase().replace(/[^A-ZÑ]/g,'');
+      const up=t.s.toUpperCase();
+      const code=up.replace(/[^A-ZÑ]/g,'');
       if(!code)continue;
       days[best.d]=code;
+      const pn=up.match(/^[A-ZÑ]+(\d{2})$/);if(pn)pos[best.d]=pn[1]; // puesto: 65 emisora, 68 contraemisora
     }
-    people.push({name,days});
+    people.push(Object.keys(pos).length?{name,days,pos}:{name,days});
   }
   return {month,year,nDays:cols.length,people};
 }
