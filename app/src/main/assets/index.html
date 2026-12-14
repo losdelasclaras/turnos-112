@@ -295,6 +295,10 @@ main{padding-block:4px 48px}
     <p>Guarda en un archivo tus turnos, cambios, notas y festivos. Con él puedes recuperarlo todo si borras datos o cambias de móvil.</p>
     <div class="row"><button class="pri" id="bkSave">Guardar copia</button><label class="btn">Restaurar copia<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label></div>
     <p id="bkInfo"></p>
+    <h3 style="margin-top:22px">Cartelera del grupo</h3>
+    <p>Con la contraseña del grupo, la app se baja sola la cartelera actualizada cada vez que se publica una nueva (cambios y eventuales incluidos). Tus cambios a mano y tus notas se quedan.</p>
+    <div class="row" id="grpRow"></div>
+    <p id="grpInfo"></p>
     <h3 style="margin-top:22px">Pasar el cuadrante a un compañero</h3>
     <p>Crea un enlace con las hojas del cuadrante de todos (sin tus notas, cambios ni importes). Se lo mandas por WhatsApp, lo toca con la app instalada (o lo copia y lo pega en la app) y elige su nombre.</p>
     <div class="row"><button class="pri" id="cqShare">Pasar el cuadrante</button><button id="cqPaste">Pegar enlace del cuadrante</button></div>
@@ -305,6 +309,7 @@ main{padding-block:4px 48px}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span></div>
 <div class="instbar" id="updBar" role="status" hidden><span>Hay una versión nueva</span><button class="go" id="updGo">Actualizar</button><button class="x" id="updX" aria-label="Ahora no">✕</button></div>
+<div class="instbar" id="grpBar" hidden><span>Recibe la cartelera actualizada</span><button class="go" id="grpGo">Poner contraseña</button><button class="x" id="grpX" aria-label="No mostrar más">✕</button></div>
 <div class="instbar" id="instBar" hidden><span>Instala Mis turnos en el móvil</span><button class="go" id="instGo">Instalar</button><button class="x" id="instX" aria-label="No mostrar más">✕</button></div>
 <script>
 function parseSheet(items){
@@ -833,11 +838,41 @@ async function cqLink(){
     m[k]={s:sh[k].src||'',r:names.map(n=>{const p=idx[n];if(!p)return null;const a=[];for(let d=1;d<=nd;d++)a.push((p.days[d]||'')+(p.days[d]&&p.pos&&p.pos[d]||''));return a.join(',');})};}
   return CQ_URL+'#cq='+b64u(await zip(JSON.stringify({v:1,n:names,m})));
 }
-async function cqDecode(code){
-  const o=JSON.parse(await unzip(ub64(code)));if(!o||o.v!==1||!Array.isArray(o.n))throw 0;
+async function cqDecode(code){return cqSheets(JSON.parse(await unzip(ub64(code))));}
+function cqSheets(o){if(!o||o.v!==1||!Array.isArray(o.n))throw 0;
   const sheets={};for(const k in o.m){const e=o.m[k];const people=[];e.r.forEach((row,i)=>{if(row==null)return;const days={},pos={};row.split(',').forEach((c,j)=>{const q=c.match(/^(\D+)(\d+)$/);if(q){days[j+1]=q[1];pos[j+1]=q[2];}else if(c)days[j+1]=c;});people.push(Object.keys(pos).length?{name:o.n[i],days,pos}:{name:o.n[i],days});});sheets[k]={src:e.s||'PDF',at:'',people};}
   return {app:'misturnos112',cuadrante:1,sheets};
 }
+// ---- Cartelera del grupo: archivo cifrado (AES-GCM, clave PBKDF2 de la contraseña del grupo) en compartida/cartelera.json ----
+const GRP_KEY='turnos-grupo',GRP_URL=(location.protocol==='file:'?CQ_URL:'')+'compartida/cartelera.json';
+const grpPass=()=>{try{return localStorage.getItem(GRP_KEY)||'';}catch(e){return '';}};
+async function grpFetch(){const r=await fetch(GRP_URL+'?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('net');return r.json();}
+async function grpOpen(f,pass){const b=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub64(f.salt),iterations:f.it||200000,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['decrypt']);
+  const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(f.iv)},k,ub64(f.data));return cqSheets(JSON.parse(await unzip(new Uint8Array(raw)))).sheets;}
+function grpApply(f,sheets){const ks=[];
+  for(const k in sheets){const inc=sheets[k];if(!inc||!Array.isArray(inc.people)||inc.people.length<20)continue;
+    st.sheets[k]={src:'cartelera del grupo'+(f.label?' ('+f.label+')':''),at:f.at||'',people:inc.people.map(p=>p.pos?{name:String(p.name),days:{...p.days},pos:{...p.pos}}:{name:String(p.name),days:{...p.days}})};ks.push(k);
+    for(const pp in st.edits){const ek=st.edits[pp][k];if(!ek)continue;const row=rowOf(st.sheets[k],pp);for(const d in ek)if(((row&&row.days[d])||'')===ek[d])delete ek[d];if(!Object.keys(ek).length)delete st.edits[pp][k];}}
+  return ks;}
+let grpBusy=false;
+async function grpCheck(manual){
+  const pass=grpPass();if(!pass||grpBusy)return;grpBusy=true;
+  try{const f=await grpFetch();if(!manual&&f.at&&f.at===st.grpAt)return;
+    const sheets=await grpOpen(f,pass);const ks=grpApply(f,sheets);st.grpAt=f.at||'';
+    if(ks.length){fillRotation();st.upd=Date.now();save();render();
+      if(!st.me)pickPerson('me');else toast('Cartelera del grupo al día'+(f.label?': '+f.label:'')+(ks.length>1?' ('+ks.length+' meses)':''));}
+    else if(manual)toast('No hay cartelera nueva');}
+  catch(e){if(e&&e.name==='OperationError'){if(manual)toast('La contraseña del grupo no es correcta');}else if(manual)toast('No se pudo comprobar: ¿tienes internet?');}
+  finally{grpBusy=false;renderGrp();}}
+function renderGrp(){const row=$('grpRow');if(!row)return;const on=!!grpPass();
+  row.innerHTML=on?'<button class="pri" data-act="grpNow">Buscar ahora</button><button data-act="grpOff">Quitar contraseña</button>':'<button class="pri" data-act="grpSet">Poner contraseña del grupo</button>';
+  $('grpInfo').textContent=on?(st.grpAt?'Última cartelera recibida: '+st.grpAt+'.':'Contraseña puesta. Aún no ha llegado ninguna cartelera.'):'';
+  const bar=$('grpBar');if(bar){let off=false;try{off=!!localStorage.getItem('turnosGrpOff');}catch(e){}bar.hidden=on||off||!$('updBar').hidden||!$('instBar').hidden||!Object.keys(st.sheets).length;}}
+function grpPanel(){openSheet('<h2>Contraseña del grupo</h2><p>Te la pasa el administrador por el grupo. Solo hay que ponerla una vez: desde entonces, al abrir la app se baja sola la cartelera nueva.</p><label class="fl">Contraseña<input class="search" id="grpIn" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="grpSave">Guardar</button></div>');setTimeout(()=>{const i=$('grpIn');if(i)i.focus();},50);}
+async function grpSave(){const v=($('grpIn').value||'').trim();if(!v)return;
+  try{const f=await grpFetch();await grpOpen(f,v);}catch(e){if(e&&e.name==='OperationError'){toast('Esa contraseña no es la del grupo');return;}toast('No se pudo comprobar: ¿tienes internet?');return;}
+  try{localStorage.setItem(GRP_KEY,v);}catch(e){}closeSheet();st.grpAt='';await grpCheck(true);}
 async function cqFromText(t){
   const m=String(t||'').match(/#cq=([A-Za-z0-9_-]+)/);if(!m){toast('Eso no parece un enlace del cuadrante');return false;}
   try{importCuadrante(await cqDecode(m[1]));return true;}catch(e){toast('El enlace está incompleto o roto. Pide que te lo vuelvan a mandar.');return false;}
@@ -892,7 +927,7 @@ function renderBk(has){
   else h='<span class="old">Aún no has guardado ninguna copia.</span>';
   try{if(localStorage.getItem(BKPREV))h+=' <button class="lnk" id="bkUndo">Volver a como estaba antes de restaurar</button>';}catch(e){}
   $('bkInfo').innerHTML=h;
-  const rm=rotMonths();$('rotInfo').innerHTML=rm.length?'Meses calculados con la rotación de 49 días: <b>'+kName(rm[0])+' – '+kName(rm[rm.length-1])+'</b>. Al subir la hoja real de un mes, se sustituye.':'';$('cqShare').hidden=!Object.values(st.sheets).some(isFull);
+  renderGrp();const rm=rotMonths();$('rotInfo').innerHTML=rm.length?'Meses calculados con la rotación de 49 días: <b>'+kName(rm[0])+' – '+kName(rm[rm.length-1])+'</b>. Al subir la hoja real de un mes, se sustituye.':'';$('cqShare').hidden=!Object.values(st.sheets).some(isFull);
 }
 async function bkSave(){
   st.lastBk=Date.now();save();
@@ -1695,6 +1730,11 @@ document.addEventListener('click',e=>{
   else if(a==='cqGo'){cqFromText($('cqTxt').value);}
   else if(a==='payEdit'){payPanel();}
   else if(a==='evMes'){evPanel();}
+  else if(a==='grpSet'||a==='grpGo'){grpPanel();}
+  else if(a==='grpSave'){grpSave();}
+  else if(a==='grpNow'){grpCheck(true);}
+  else if(a==='grpOff'){try{localStorage.removeItem(GRP_KEY);}catch(e){}renderGrp();toast('Contraseña quitada: ya no se baja la cartelera del grupo');}
+  else if(a==='grpX'){try{localStorage.setItem('turnosGrpOff','1');}catch(e){}renderGrp();}
   else if(a==='ctrEdit'){ctrDraft=null;ctrPanel();}
   else if(a==='ctrAdd'){ctrRead();ctrDraft.push({a:'',b:''});ctrPanel();}
   else if(a==='ctrDel'){ctrRead();ctrDraft.splice(+b.dataset.v,1);ctrPanel();}
@@ -1817,7 +1857,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='14 dic, 11:45',APP_TS=+'1797245101'||0;
+const APP_BUILD='14 dic, 11:59',APP_TS=+'1797245987'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
@@ -1831,6 +1871,11 @@ $('updGo').addEventListener('click',()=>{$('updBar').hidden=true;forceUpdate();}
 $('updX').addEventListener('click',()=>{updOff=updNew;$('updBar').hidden=true;showInst();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpd();});
 setInterval(()=>{if(!document.hidden)checkUpd();},18e5);setTimeout(checkUpd,1500);
+// Cartelera del grupo: al abrir, al volver a la app y cada 30 min. Un enlace …#grupo=CONTRASEÑA la deja puesta.
+if(/#grupo=/.test(location.hash)){const g=decodeURIComponent(location.hash.split('#grupo=')[1]||'');try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  if(g)setTimeout(async()=>{try{const f=await grpFetch();await grpOpen(f,g);localStorage.setItem(GRP_KEY,g);st.grpAt='';grpCheck(true);}catch(e){toast(e&&e.name==='OperationError'?'Esa contraseña no es la del grupo':'No se pudo comprobar la contraseña: ¿tienes internet?');}},800);}
+let grpLast=0;const grpTick=()=>{if(document.hidden||Date.now()-grpLast<60000)return;grpLast=Date.now();grpCheck(false);};
+document.addEventListener('visibilitychange',grpTick);setInterval(grpTick,18e5);setTimeout(grpTick,2500);
 async function forceUpdate(){
   if(inApk){apkPanel();return;}
   const b=$('updBtn');const libre=()=>{if(b){b.disabled=false;b.textContent='Buscar actualización';}};
