@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publica la cartelera del grupo cifrada en compartida/cartelera.json.
 
-Uso: GRUPO='contraseña' python3 tools/publicar_cartelera.py hojas.json "etiqueta" [fecha]
+Uso: [GRUPO='contraseña'] python3 tools/publicar_cartelera.py hojas.json "etiqueta" [fecha]
   hojas.json: lista de hojas tal como las devuelve readPdf() de la app
               ([{month, year, src, people:[{name, days, pos?}]}]).
   etiqueta:   texto que verán (p. ej. "diciembre 2026, actualizada a 14/12/2026").
@@ -17,7 +17,9 @@ from cryptography.hazmat.primitives import hashes
 b64u = lambda b: base64.urlsafe_b64encode(b).decode().rstrip('=')
 src, label = sys.argv[1], sys.argv[2]
 at = sys.argv[3] if len(sys.argv) > 3 else datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
-pw = os.environ['GRUPO']
+import re
+# Sin GRUPO, la clave de la propia app (GRP_APP en web/src.html): llega a todos sin contraseña.
+pw = os.environ.get('GRUPO') or re.search(r"const GRP_APP='([^']+)'", open('web/src.html').read()).group(1)
 sheets = json.load(open(src))
 names, m = [], {}
 for sh in sheets:

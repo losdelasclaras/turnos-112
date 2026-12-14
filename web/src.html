@@ -296,7 +296,7 @@ main{padding-block:4px 48px}
     <div class="row"><button class="pri" id="bkSave">Guardar copia</button><label class="btn">Restaurar copia<input type="file" id="bkFile" accept=".json,application/json,text/plain"></label></div>
     <p id="bkInfo"></p>
     <h3 style="margin-top:22px">Cartelera del grupo</h3>
-    <p>Con la contraseña del grupo, la app se baja sola la cartelera actualizada cada vez que se publica una nueva (cambios y eventuales incluidos). Tus cambios a mano y tus notas se quedan.</p>
+    <p>La app se baja sola la cartelera actualizada cada vez que se publica una nueva (cambios y eventuales incluidos). Tus cambios a mano y tus notas se quedan.</p>
     <div class="row" id="grpRow"></div>
     <p id="grpInfo"></p>
     <h3 style="margin-top:22px">Pasar el cuadrante a un compañero</h3>
@@ -686,7 +686,11 @@ function cqSheets(o){if(!o||o.v!==1||!Array.isArray(o.n))throw 0;
 }
 // ---- Cartelera del grupo: archivo cifrado (AES-GCM, clave PBKDF2 de la contraseña del grupo) en compartida/cartelera.json ----
 const GRP_KEY='turnos-grupo',GRP_URL=(location.protocol==='file:'?CQ_URL:'')+'compartida/cartelera.json';
-const grpPass=()=>{try{return localStorage.getItem(GRP_KEY)||'';}catch(e){return '';}};
+// Mientras sean pocos, la cartelera se cifra con esta clave de la propia app y les llega a todos sin hacer nada.
+// Cuando sean muchos, se publicará con una contraseña del grupo (la que ponga cada uno manda sobre esta).
+const GRP_APP='7lvzeVolXQHGQYBs0u7DXWwpjcFotoNP';
+const grpOwn=()=>{try{return localStorage.getItem(GRP_KEY)||'';}catch(e){return '';}};
+const grpPass=()=>grpOwn()||GRP_APP;
 async function grpFetch(){const r=await fetch(GRP_URL+'?u='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('net');return r.json();}
 async function grpOpen(f,pass){const b=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
   const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub64(f.salt),iterations:f.it||200000,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['decrypt']);
@@ -706,10 +710,10 @@ async function grpCheck(manual){
     else if(manual)toast('No hay cartelera nueva');}
   catch(e){if(e&&e.name==='OperationError'){if(manual)toast('La contraseña del grupo no es correcta');}else if(manual)toast('No se pudo comprobar: ¿tienes internet?');}
   finally{grpBusy=false;renderGrp();}}
-function renderGrp(){const row=$('grpRow');if(!row)return;const on=!!grpPass();
-  row.innerHTML=on?'<button class="pri" data-act="grpNow">Buscar ahora</button><button data-act="grpOff">Quitar contraseña</button>':'<button class="pri" data-act="grpSet">Poner contraseña del grupo</button>';
-  $('grpInfo').textContent=on?(st.grpAt?'Última cartelera recibida: '+st.grpAt+'.':'Contraseña puesta. Aún no ha llegado ninguna cartelera.'):'';
-  const bar=$('grpBar');if(bar){let off=false;try{off=!!localStorage.getItem('turnosGrpOff');}catch(e){}bar.hidden=on||off||!$('updBar').hidden||!$('instBar').hidden||!Object.keys(st.sheets).length;}}
+function renderGrp(){const row=$('grpRow');if(!row)return;const own=!!grpOwn();
+  row.innerHTML='<button class="pri" data-act="grpNow">Buscar ahora</button>'+(own?'<button data-act="grpOff">Quitar contraseña</button>':'<button data-act="grpSet">Tengo contraseña del grupo</button>');
+  $('grpInfo').textContent=(st.grpAt?'Última cartelera recibida: '+st.grpAt+'.':'Aún no ha llegado ninguna cartelera.')+(own?' Con contraseña del grupo.':' Llega sola, sin hacer nada.');
+  const bar=$('grpBar');if(bar)bar.hidden=true;}
 function grpPanel(){openSheet('<h2>Contraseña del grupo</h2><p>Te la pasa el administrador por el grupo. Solo hay que ponerla una vez: desde entonces, al abrir la app se baja sola la cartelera nueva.</p><label class="fl">Contraseña<input class="search" id="grpIn" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="grpSave">Guardar</button></div>');setTimeout(()=>{const i=$('grpIn');if(i)i.focus();},50);}
 async function grpSave(){const v=($('grpIn').value||'').trim();if(!v)return;
   try{const f=await grpFetch();await grpOpen(f,v);}catch(e){if(e&&e.name==='OperationError'){toast('Esa contraseña no es la del grupo');return;}toast('No se pudo comprobar: ¿tienes internet?');return;}
