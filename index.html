@@ -1259,19 +1259,34 @@ function renderSwaps(){
 
 // ---- Mis días (lo que te corresponde) y planificador ----
 function usedOf(name,y,c){let n=0,skip=0;for(let m=0;m<12;m++){const mo=monthOf(name,key(y,m));for(const d in mo.days)if(mo.days[d]===c){n++;if(working(mo.orig[d]||''))skip++;}}return {n,skip};}
+// ---- Exceso de jornada del año anterior (EA): bolsa de horas ----
+// 2027: las horas se meten a mano. Desde 2028, si no se meten, salen del exceso del resumen del año anterior.
+// Cada EA gasta 7 h (solo mañana o tarde, nunca noche). Si quedan 3 h o más, dan para un día más (se redondea hacia arriba).
+const EA_MIN=3,EA_H=7;
+function yearBal(name,y){let tot=0,any=false;for(let m=0;m<12;m++){const mo=monthOf(name,key(y,m));if(mo.has)any=true;for(const d in mo.days)tot+=dayHours(name,mo.days[d],mo.orig[d],y,m,+d);}return any?tot-1519:null;}
+function eaBank(name,y){const v=(((st.allow||{})[norm(name||'')]||{})[y]||{}).EA;if(v!=null&&v!=='')return {h:+v,auto:false};if(y>=2028){const b=yearBal(name,y-1);if(b!=null)return {h:Math.max(0,Math.round(b*100)/100),auto:true};}return null;}
+function eaInfo(name,y){const b=eaBank(name,y);const h=b?b.h:0;const used=usedOf(name,y,'EA').n;const days=Math.floor(h/EA_H+1e-9)+(h%EA_H>=EA_MIN-1e-9?1:0);return {bank:b,h,used,days,daysLeft:days-used,left:Math.max(0,h-EA_H*used)};}
 function allowOf(name,y){return {...DEFAL,...(((st.allow||{})[norm(name||'')]||{})[y]||{})};}
 function renderDays(){
   const el=$('misdias');const name=viewName();if(!name){el.innerHTML='';return;}
   const y=curY;const al=allowOf(name,y);
   const types=['V','LD','VA','BS'].map(T).filter(Boolean);
   const rows=types.map(t=>{const u=usedOf(name,y,t.c);const have=al[t.c];const left=have!=null&&have!==''?have-u.n:null;
-    return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Tengo<input type="number" min="0" max="400" step="1" inputmode="numeric" data-allow="'+esc(t.c)+'" value="'+(have??'')+'" placeholder="—"></label><span class="du">'+u.n+' usados'+(u.skip?'<small>'+u.skip+' sobre turno</small>':'')+'</span><span class="dq '+(left==null?'':left<0?'neg':left===0?'zero':'pos')+'">'+(left==null?'':left<0?'Te pasas '+(-left):'Quedan '+left)+'</span></div>';}).join('');
-  el.innerHTML='<h3>Mis días de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Vacaciones (22) y libre disposición (6) vienen puestos. Los de antigüedad y los adicionales los pone cada uno a principio de año. Para planificar vacaciones, elige el tipo en la paleta y pinta los días: verás cuántos te quedan y qué turnos te saltas.</p><div class="dias">'+rows+'</div>'+(()=>{const L=reqList(name,y);if(!L.length)return '';const n=k=>L.filter(x=>x.v===k).length;const pend=L.filter(x=>x.v==='p').map(x=>{const [,mm,dd]=x.ds.split('-');return +dd+' '+MES[+mm-1].slice(0,3).toLowerCase();});
+    return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Tengo<input type="number" min="0" max="400" step="1" inputmode="numeric" data-allow="'+esc(t.c)+'" value="'+(have??'')+'" placeholder="—"></label><span class="du">'+u.n+' usados'+(u.skip?'<small>'+u.skip+' sobre turno</small>':'')+'</span><span class="dq '+(left==null?'':left<0?'neg':left===0?'zero':'pos')+'">'+(left==null?'':left<0?'Te pasas '+(-left):'Quedan '+left)+'</span></div>';}).join('')+eaRow(name,y);
+  el.innerHTML='<h3>Mis días de '+y+(isMe()?'':' · '+esc(name))+'</h3><p class="lead">Vacaciones (22) y libre disposición (6) vienen puestos. Los de antigüedad, los adicionales y las horas de exceso del año anterior los pone cada uno a principio de año. Para planificar vacaciones, elige el tipo en la paleta y pinta los días: verás cuántos te quedan y qué turnos te saltas.</p><div class="dias">'+rows+'</div>'+(()=>{const L=reqList(name,y);if(!L.length)return '';const n=k=>L.filter(x=>x.v===k).length;const pend=L.filter(x=>x.v==='p').map(x=>{const [,mm,dd]=x.ds.split('-');return +dd+' '+MES[+mm-1].slice(0,3).toLowerCase();});
       return '<p class="rqsum">⏳ <b>'+n('p')+'</b> pedidos sin respuesta'+(pend.length?' ('+pend.slice(0,8).join(', ')+(pend.length>8?'…':'')+')':'')+' · ✓ <b>'+n('c')+'</b> concedidos'+(n('d')?' · ✗ <b>'+n('d')+'</b> denegados':'')+'</p>';})();
+}
+function eaRow(name,y){
+  const t=T('EA');if(!t||y<2027)return '';const ea=eaInfo(name,y);const b=ea.bank;
+  const man=b&&!b.auto?b.h:'';const ph=b&&b.auto?fmtN(b.h):'—';
+  const q=!b?'':ea.daysLeft>0?'Quedan '+ea.daysLeft+'<small style="display:block;font-weight:400">'+fmtN(ea.left)+' h</small>':ea.daysLeft<0?'Te pasas '+(-ea.daysLeft):'Sin días'+(ea.left?'<small style="display:block;font-weight:400">sobra'+(ea.left>1?'n':'')+' '+fmtN(ea.left)+' h</small>':'');
+  return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Horas<input type="number" min="0" max="999" step="0.5" inputmode="decimal" data-allow="EA" value="'+man+'" placeholder="'+ph+'"></label><span class="du">'+ea.used+' usados'+(b?'<small>'+ea.days+' día'+(ea.days===1?'':'s')+' con '+fmtN(ea.h)+' h</small>':'')+'</span><span class="dq '+(!b?'':ea.daysLeft<0?'neg':ea.daysLeft===0?'zero':'pos')+'">'+q+'</span></div><p class="note" style="margin:2px 4px 0">'+(b&&b.auto?'Horas de exceso sacadas del resumen de '+(y-1)+'; puedes cambiarlas. ':'Pon las horas de exceso de '+(y-1)+'. ')+'Cada día EA gasta 7 h, solo en mañana o tarde; si te quedan 3 h o más, te da para un día.</p>';
 }
 function brushInfo(){
   if(brush==='@AC')return ': toca el día y elige el turno';if(!brush||working(brush))return '';
-  const name=viewName();const al=allowOf(name,curY)[brush];const u=usedOf(name,curY,brush);
+  const name=viewName();
+  if(brush==='EA'&&curY>=2027){const ea=eaInfo(name,curY);return ' · llevas <b>'+ea.used+'</b> de '+ea.days+' · <b>'+(ea.daysLeft>0?'quedan '+ea.daysLeft+' ('+fmtN(ea.left)+' h)':'no te quedan días')+'</b> · solo mañanas y tardes';}
+  const al=allowOf(name,curY)[brush];const u=usedOf(name,curY,brush);
   return ' · llevas <b>'+u.n+'</b>'+(al!=null&&al!==''?' de '+al+' · <b>'+(al-u.n<0?'te pasas '+(u.n-al):'quedan '+(al-u.n))+'</b>':'')+(u.skip?' · '+u.skip+' sobre turno':'');
 }
 
@@ -1411,6 +1426,8 @@ function setDay(d,v){
   const name=viewName();if(!name){toast('Primero sube una hoja y elige tu nombre');return false;}
   const k=key(curY,curM);const mo=monthOf(name,k);
   if((mo.days[d]||'')===v)return false;
+  if(v==='EA'){const cur=mo.days[d]||'';if(cur==='N'){toast('El exceso de jornada no se puede coger en una noche');return false;}
+    if(curY>=2027){const ea=eaInfo(name,curY);if(ea.daysLeft<=0){toast(!ea.bank?'No tienes exceso de jornada. Pon tus horas en «Mis días»':'No tienes exceso de jornada suficiente'+(ea.left?' (te quedan '+fmtN(ea.left)+' h)':''));return false;}}}
   const prev=Object.prototype.hasOwnProperty.call(mo.ed,d)?mo.ed[d]:undefined;
   rqGone=false;undoStack.push({name,k,d,prev,rq:reqOf(name,dsOf(curY,curM,d)),ac:acRaw(name,dsOf(curY,curM,d)),hd:hdRaw(name,dsOf(curY,curM,d))});if(undoStack.length>100)undoStack.shift();
   setEdit(name,k,d,(mo.orig[d]||'')===v?undefined:v);
@@ -1687,7 +1704,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.act==='nfSame'){st.nfSame=e.target.checked;save();render();}});
 document.addEventListener('input',e=>{
   if(e.target.dataset&&e.target.dataset.jor){const y=e.target.dataset.jor;const v=parseFloat(e.target.value);(st.jornada??={});if(isNaN(v))delete st.jornada[y];else st.jornada[y]=v;clearTimeout(renderSum.t);renderSum.t=setTimeout(()=>{save();render();const el=document.querySelector('[data-jor]');if(el){el.focus();}},700);return;}
-  if(e.target.dataset&&e.target.dataset.allow!==undefined){const p=norm(viewName()||'');const al=((st.allow??={})[p]??={})[curY]??={};const v=e.target.value;if(v==='')delete al[e.target.dataset.allow];else al[e.target.dataset.allow]=Math.max(0,parseInt(v,10)||0);clearTimeout(renderDays.t);renderDays.t=setTimeout(()=>{save();const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.allow:null;render();if(f!=null){const el=document.querySelector('[data-allow="'+CSS.escape(f)+'"]');if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n);}catch(_){}}}},500);return;}
+  if(e.target.dataset&&e.target.dataset.allow!==undefined){const p=norm(viewName()||'');const al=((st.allow??={})[p]??={})[curY]??={};const v=e.target.value;if(v==='')delete al[e.target.dataset.allow];else al[e.target.dataset.allow]=e.target.dataset.allow==='EA'?Math.max(0,Math.round((parseFloat(String(v).replace(',','.'))||0)*100)/100):Math.max(0,parseInt(v,10)||0);clearTimeout(renderDays.t);renderDays.t=setTimeout(()=>{save();const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.allow:null;render();if(f!=null){const el=document.querySelector('[data-allow="'+CSS.escape(f)+'"]');if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n);}catch(_){}}}},500);return;}
   const el=e.target;if(!draft||!el.dataset||el.dataset.i===undefined)return;
   if(el.type==='color'){draft[+el.dataset.i].col=el.value;const sw=el.closest('.ty').querySelector('.ty-h .sw');sw.style.background=el.value;sw.style.color=inkOn(el.value);el.closest('.swatches').querySelectorAll('button').forEach(x=>x.classList.remove('on'));}
   else if(el.dataset.f==='c'){const v=el.value.toUpperCase().replace(/[^A-ZÑ0-9]/g,'').slice(0,3);el.closest('.ty').querySelector('.ty-h .sw').textContent=v||'?';}
@@ -1733,7 +1750,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='7 dic, 11:52',APP_TS=+'1796640763'||0;
+const APP_BUILD='14 dic, 08:37',APP_TS=+'1797233875'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
