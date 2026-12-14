@@ -820,6 +820,7 @@ function render(){
   else if(nEd)src='Sin hoja: días puestos a mano';
   if(nEd)src+=' · '+nEd+' día'+(nEd>1?'s':'')+' cambiado'+(nEd>1?'s':'')+' (punto en la esquina) · <button data-act="restoreM">'+(mo.sh?'Volver al cuadrante':'Quitar cambios')+'</button>';
   if(mo.sh&&!mo.sh.rot)src+=' · <button data-act="delM" class="danger">Quitar la hoja</button>';
+  if(mo.sh&&!mo.sh.rot&&evList(curY,curM).length)src+=' · <button data-act="evMes">Horas de los eventuales</button>';
   $('src').innerHTML=src;
   $('yTitle').textContent='Año '+curY;
   let mh='';
@@ -923,18 +924,31 @@ function renderNext(){
 const JOR=1519;
 const jpd=y=>JOR/(new Date(y,1,29).getMonth()===1?366:365);
 const ctrOf=name=>((st.contr||{})[norm(name||'')]||[]);
-function ctrDays(name,y,m){let n=0;const a0=new Date(y,m==null?0:m,1),b0=m==null?new Date(y,11,31):new Date(y,m+1,0);
+// Fijos: los que salen en la rotación calculada (cartelera de 2027-2028). Quien no sale ahí es eventual, salvo que se marque como fijo.
+function fijoSet(){const f=new Set();for(const k in st.sheets){const sh=st.sheets[k];for(const p of sh.people)if(sh.rot||p.rot)f.add(norm(p.name));}return f;}
+const autoEvent=name=>{const p=norm(name||'');if(!p||(st.fijoMark||{})[p])return false;const f=fijoSet();return f.size>=20&&!f.has(p)&&![...f].some(x=>x.includes(p)||p.includes(x));};
+// Meses en los que un eventual sin fechas sale en la cartelera con algún turno: cuentan enteros.
+const autoMonth=(name,y,m)=>{const sh=st.sheets[key(y,m)];if(!sh||sh.rot)return false;const r=rowOf(sh,name);return !!(r&&!r.rot&&Object.keys(r.days).length);};
+function ctrDays(name,y,m){let n=0;
+  if(!ctrOf(name).length){if(!autoEvent(name))return 0;for(let i=0;i<12;i++)if((m==null||m===i)&&autoMonth(name,y,i))n+=nDays(y,i);return n;}const a0=new Date(y,m==null?0:m,1),b0=m==null?new Date(y,11,31):new Date(y,m+1,0);
   for(const c of ctrOf(name)){if(!c.a)continue;const a=new Date(c.a+'T00:00'),b=c.b?new Date(c.b+'T00:00'):b0;const s_=a>a0?a:a0,e_=b<b0?b:b0;if(e_>=s_)n+=Math.round((e_-s_)/864e5)+1;}return n;}
-const isEvent=(name,y)=>ctrOf(name).some(c=>c.a&&+c.a.slice(0,4)<=y&&(!c.b||+c.b.slice(0,4)>=y));
+const isEvent=(name,y)=>ctrOf(name).length?ctrOf(name).some(c=>c.a&&+c.a.slice(0,4)<=y&&(!c.b||+c.b.slice(0,4)>=y)):autoEvent(name)&&ctrDays(name,y)>0;
 const jornadaOf=(name,y)=>isEvent(name,y)?ctrDays(name,y)*jpd(y):JOR;
 const jornadaMes=(name,y,m)=>isEvent(name,y)?ctrDays(name,y,m)*jpd(y):null;
+// Todos los eventuales de un mes: le tocan / hechas / diferencia
+function evList(y,m){const sh=st.sheets[key(y,m)];if(!sh||sh.rot)return [];const out=[];
+  for(const p of sh.people){if(!Object.keys(p.days||{}).length)continue;const j=jornadaMes(p.name,y,m);if(!j)continue;
+    const mo=monthOf(p.name,key(y,m));let h=0;for(const d in mo.days)h+=dayHours(p.name,mo.days[d],mo.orig[d],y,m,+d);out.push({n:p.name,j,h,df:h-j});}
+  return out;}
+function evPanel(){const L=evList(curY,curM);
+  openSheet('<h2>Eventuales · '+MES[curM]+' '+curY+'</h2><p>'+L.length+' eventuales (no salen en la cartelera de 2027-28). Le tocan '+fmtN(jpd(curY))+' h por día de contrato; sin fechas puestas, el mes entero.</p><div class="disp">'+L.map(x=>'<div class="r"><span><b>'+esc(x.n)+'</b><br><small>hechas '+fmtN(x.h)+' h · le tocan '+fmtN(x.j)+' h</small></span><b style="color:'+(x.df>=0.005?'light-dark(#1d7a0c,#6fd651)':x.df<=-0.005?'light-dark(#b42318,#ff8a80)':'inherit')+'">'+(x.df>0?'+':'')+fmtN(x.df)+' h</b></div>').join('')+'</div><p class="note">Para cambiar las fechas de alguno, míralo («ver a un compañero») y, en su resumen, toca «Cambiar contrato».</p><div class="row"><button data-act="close">Cerrar</button></div>');}
 let ctrDraft=null;
 function ctrPanel(){
   const name=viewName();if(!name){toast('Primero sube una hoja y elige tu nombre');return;}
   if(!ctrDraft)ctrDraft=ctrOf(name).map(c=>({...c}));if(!ctrDraft.length)ctrDraft.push({a:'',b:''});
   openSheet('<h2>Contrato eventual</h2><p>'+(isMe()?'Pon':'Pon las de '+esc(name)+':')+' las fechas de cada contrato. La jornada se calcula por días: <b>'+fmtN(jpd(curY))+' h por día de contrato</b> (1519 h al año, sin vacaciones). Si tiene vacaciones, márcalas en el calendario y cuentan 0 h.</p>'
    +ctrDraft.map((c,i)=>'<div class="sel2" style="align-items:end;margin-bottom:8px"><label class="fl">Desde<input type="date" class="search" data-ctr="'+i+'" data-k="a" value="'+esc(c.a||'')+'"></label><label class="fl">Hasta<input type="date" class="search" data-ctr="'+i+'" data-k="b" value="'+esc(c.b||'')+'"></label><button data-act="ctrDel" data-v="'+i+'" aria-label="Quitar">✕</button></div>').join('')
-   +'<p class="note">Si «hasta» se deja vacío, cuenta hasta final de año.</p><div class="row"><button data-act="ctrAdd">+ Otro contrato</button></div><div class="row"><button data-act="ctrClose">Cancelar</button><button class="pri" data-act="ctrSave">Guardar</button></div>');
+   +(autoEvent(name)||(st.fijoMark||{})[norm(name)]?'<label class="pmchk"><input type="checkbox" id="ctrFijo"'+((st.fijoMark||{})[norm(name)]?' checked':'')+'> Es fijo (no contar como eventual)</label>':'')+'<p class="note">Si no pones fechas, a quien no sale en la cartelera de 2027-28 se le cuentan enteros los meses en que tiene turnos. Si «hasta» se deja vacío, cuenta hasta final de año.</p><div class="row"><button data-act="ctrAdd">+ Otro contrato</button></div><div class="row"><button data-act="ctrClose">Cancelar</button><button class="pri" data-act="ctrSave">Guardar</button></div>');
 }
 function ctrRead(){document.querySelectorAll('[data-ctr]').forEach(el=>{const c=ctrDraft[+el.dataset.ctr];if(c)c[el.dataset.k]=el.value;});}
 function renderSum(){
@@ -969,7 +983,7 @@ function renderSum(){
   const shifts=(cnt.M||0)+(cnt.T||0)+(cnt.N||0);
   let k='';
   k+='<div class="kpi"><div class="k">Horas realizadas '+y+'</div><div class="v">'+fmtN(totH)+' h</div><div class="s">'+(vacTot?'ya restadas '+fmtN(vacTot)+' h de vacaciones y libres que has marcado':'según tu calendario')+(real?' · SAP: '+fmtN(real.v):'')+'</div></div>';
-  k+='<div class="kpi"><div class="k">Jornada a realizar</div><div class="v">'+fmtN(jor)+' h</div><div class="s">'+(ev?'eventual: '+ctrDays(name,y)+' días de contrato × '+fmtN(jpd(y))+' h':'al año')+' · <button class="lnk" data-act="ctrEdit">'+(ev?'Cambiar contrato':'¿Eventual?')+'</button></div></div>';
+  k+='<div class="kpi"><div class="k">Jornada a realizar</div><div class="v">'+fmtN(jor)+' h</div><div class="s">'+(ev?'eventual'+(ctrOf(name).length?'':' (no sale en la cartelera de 2027-28; cuenta los meses en que tiene turnos)')+': '+ctrDays(name,y)+' días × '+fmtN(jpd(y))+' h':'al año')+' · <button class="lnk" data-act="ctrEdit">'+(ev?'Cambiar contrato':'¿Eventual?')+'</button></div></div>';
   k+='<div class="kpi '+(bal>0?'good':bal<0?'warn':'')+'"><div class="k">'+(bal>=0?'Exceso de jornada':'Horas pendientes')+'</div><div class="v">'+(bal>0?'+':'')+fmtN(Math.abs(bal))+' h</div><div class="s">'+(bal>=0?'por encima de la jornada':'te faltan para la jornada')+(exc?' · SAP: '+(exc.v>0?'+':'')+fmtN(exc.v):'')+'</div></div>';
   k+='<div class="kpi"><div class="k">Turnos</div><div class="v">'+shifts+'</div><div class="s">'+(cnt.M||0)+' mañanas · '+(cnt.T||0)+' tardes · '+nights+' noches</div></div>';
   if(acN)k+='<div class="kpi"><div class="k">Autocoberturas</div><div class="v">'+acN+'</div><div class="s">suman '+fmtN(acH)+' h (horas × 1,75), ya contadas en las realizadas</div></div>';
@@ -1521,12 +1535,13 @@ document.addEventListener('click',e=>{
   else if(a==='cqClip'){navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText().then(t=>{$('cqTxt').value=t;}).catch(()=>toast('No se pudo leer: mantén pulsado el cuadro y pega')):toast('Mantén pulsado el cuadro y pega');}
   else if(a==='cqGo'){cqFromText($('cqTxt').value);}
   else if(a==='payEdit'){payPanel();}
+  else if(a==='evMes'){evPanel();}
   else if(a==='ctrEdit'){ctrDraft=null;ctrPanel();}
   else if(a==='ctrAdd'){ctrRead();ctrDraft.push({a:'',b:''});ctrPanel();}
   else if(a==='ctrDel'){ctrRead();ctrDraft.splice(+b.dataset.v,1);ctrPanel();}
   else if(a==='ctrClose'){ctrDraft=null;closeSheet();}
   else if(a==='ctrSave'){ctrRead();const L=ctrDraft.filter(c=>c.a);if(L.some(c=>c.b&&c.b<c.a)){toast('Hay un contrato que acaba antes de empezar');return;}
-    const p=norm(viewName()||'');(st.contr??={});if(L.length)st.contr[p]=L.map(c=>({a:c.a,b:c.b||''}));else delete st.contr[p];ctrDraft=null;save();closeSheet();render();toast(L.length?'Contrato guardado':'Ya no cuenta como eventual');}
+    const p=norm(viewName()||'');(st.contr??={});{const fj=$('ctrFijo');if(fj){(st.fijoMark??={});if(fj.checked)st.fijoMark[p]=true;else delete st.fijoMark[p];}}if(L.length)st.contr[p]=L.map(c=>({a:c.a,b:c.b||''}));else delete st.contr[p];ctrDraft=null;save();closeSheet();render();toast(L.length?'Contrato guardado':'Guardado');}
   else if(a==='payReset'){$('payN').value=PAYDEF.N;$('payF').value=PAYDEF.F;$('payNF').value=PAYDEF.NF;}
   else if(a==='paySave'){const v=id=>{const x=parseFloat(String($(id).value).replace(',','.'));return isFinite(x)&&x>=0?x:null;};const n=v('payN'),f=v('payF'),nf=v('payNF');if(n==null||f==null||nf==null){toast('Revisa los importes');return;}st.pay={N:n,F:f,NF:nf};save();closeSheet();render();toast('Importes guardados');}
   else if(a==='bkGo'){bkApply();}
