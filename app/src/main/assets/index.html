@@ -1633,6 +1633,9 @@ document.addEventListener('click',e=>{
   else if(a==='updBtn'){forceUpdate();}
   else if(a==='cqShare'){shareCuadrante();}
   else if(a==='cqPaste'||a==='cqPaste2'){cqPastePanel();}
+  else if(a==='cqIosCopy'){const u=CQ_URL+cqIOS;const man=()=>openSheet('<h2>Copia el enlace</h2><p>Mantén pulsado el cuadro › <b>Seleccionar todo</b> › <b>Copiar</b>. Luego abre la app desde el icono y usa «Pegar el enlace».</p><textarea rows="6" style="width:100%;font-size:12px">'+esc(u)+'</textarea><div class="row"><button data-act="close">Cerrar</button></div>');
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(()=>{closeSheet();toast('Enlace copiado. Ahora abre Mis turnos desde el icono y pégalo');}).catch(man);else man();}
+  else if(a==='cqIosHere'){closeSheet();cqFromText(cqIOS);}
   else if(a==='cqClip'){navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText().then(t=>{$('cqTxt').value=t;}).catch(()=>toast('No se pudo leer: mantén pulsado el cuadro y pega')):toast('Mantén pulsado el cuadro y pega');}
   else if(a==='cqGo'){cqFromText($('cqTxt').value);}
   else if(a==='payEdit'){payPanel();}
@@ -1752,7 +1755,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='14 dic, 08:42',APP_TS=+'1797234120'||0;
+const APP_BUILD='14 dic, 09:17',APP_TS=+'1797236269'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
@@ -1819,7 +1822,11 @@ window.importShared=(name,b64)=>{
 
 try{if(fillRotation()){st.upd=Date.now();localStorage.setItem(KEY,JSON.stringify(st));}}catch(e){console.error(e)}
 render();
-if(/#cq=/.test(location.hash)){const h=location.hash;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}cqFromText(h);}
+// En iPhone los enlaces se abren en Safari, que guarda sus datos aparte de la app instalada: se explica cómo pegarlo dentro de la app.
+let cqIOS='';
+if(/#cq=/.test(location.hash)){const h=location.hash;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+  if(isIOS&&!standalone()){cqIOS=h;openSheet('<h2>Enlace del cuadrante en iPhone</h2><p>En iPhone los enlaces se abren en Safari, no dentro de la app, así que el cuadrante no llega a la app instalada. Hazlo así:</p><ol class="steps"><li>Toca <b>Copiar enlace</b> (aquí abajo).</li><li>Abre <b>Mis turnos</b> desde su icono en la pantalla de inicio.</li><li>Toca <b>Pegar el enlace</b> (en la pantalla de inicio de la app, o abajo del todo si ya tienes datos), pégalo y acepta.</li></ol><p class="note">¿Aún no la tienes instalada? Primero toca Compartir › <b>Añadir a pantalla de inicio</b>, ábrela desde el icono y sigue estos pasos.</p><div class="row" style="flex-direction:column;align-items:stretch"><button class="pri" data-act="cqIosCopy">Copiar enlace</button><button data-act="cqIosHere">Usarlo aquí, en Safari</button></div>');}
+  else cqFromText(h);}
 function bkHash(){const m=location.hash.match(/#bk=([A-Za-z0-9_-]+)/);if(!m)return;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
   (async()=>{try{const t=await unzip(ub64(m[1]));await bkRead(new Blob([t]));}catch(e){toast('El enlace con tus datos llegó incompleto');}})();}
 bkHash();window.addEventListener('hashchange',bkHash);
