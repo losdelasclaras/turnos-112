@@ -1135,13 +1135,14 @@ function renderDays(){
 function eaRow(name,y){
   const t=T('EA');if(!t||y<2027)return '';const ea=eaInfo(name,y);const b=ea.bank;
   const man=b&&!b.auto?b.h:'';const ph=b&&b.auto?fmtN(b.h):'—';
-  const q=!b?'':ea.daysLeft>0?'Quedan '+ea.daysLeft+'<small style="display:block;font-weight:400">'+fmtN(ea.left)+' h</small>':ea.daysLeft<0?'Te pasas '+(-ea.daysLeft):'Sin días'+(ea.left?'<small style="display:block;font-weight:400">sobra'+(ea.left>1?'n':'')+' '+fmtN(ea.left)+' h</small>':'');
-  return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Horas<input type="number" min="0" max="999" step="0.5" inputmode="decimal" data-allow="EA" value="'+man+'" placeholder="'+ph+'"></label><span class="du">'+ea.used+' usados'+(b?'<small>'+ea.days+' día'+(ea.days===1?'':'s')+' con '+fmtN(ea.h)+' h</small>':'')+'</span><span class="dq '+(!b?'':ea.daysLeft<0?'neg':ea.daysLeft===0?'zero':'pos')+'">'+q+'</span></div><p class="note" style="margin:2px 4px 0">'+(b&&b.auto?'Horas de exceso sacadas del resumen de '+(y-1)+'; puedes cambiarlas. ':'Pon las horas de exceso de '+(y-1)+'. ')+'Cada día EA gasta 7 h, solo en mañana o tarde; si te quedan 3 h o más, te da para un día.</p>';
+  const gone=new Date()>=new Date(y,3,1);
+  const q=!b?'':ea.daysLeft>0&&gone?'Caducado'+'<small style="display:block;font-weight:400">'+ea.daysLeft+' sin usar</small>':ea.daysLeft>0?'Quedan '+ea.daysLeft+'<small style="display:block;font-weight:400">'+fmtN(ea.left)+' h</small>':ea.daysLeft<0?'Te pasas '+(-ea.daysLeft):'Sin días'+(ea.left?'<small style="display:block;font-weight:400">sobra'+(ea.left>1?'n':'')+' '+fmtN(ea.left)+' h</small>':'');
+  return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Horas<input type="number" min="0" max="999" step="0.5" inputmode="decimal" data-allow="EA" value="'+man+'" placeholder="'+ph+'"></label><span class="du">'+ea.used+' usados'+(b?'<small>'+ea.days+' día'+(ea.days===1?'':'s')+' con '+fmtN(ea.h)+' h</small>':'')+'</span><span class="dq '+(!b?'':ea.daysLeft<0?'neg':ea.daysLeft===0?'zero':'pos')+'">'+q+'</span></div><p class="note" style="margin:2px 4px 0">'+(b&&b.auto?'Horas de exceso sacadas del resumen de '+(y-1)+'; puedes cambiarlas. ':'Pon las horas de exceso de '+(y-1)+'. ')+'Se gastan de enero a marzo; lo que no uses se pierde. Cada día EA gasta 7 h, solo en mañana o tarde; si te quedan 3 h o más, te da para un día.</p>';
 }
 function brushInfo(){
   if(brush==='@AC')return ': toca el día y elige el turno';if(!brush||working(brush))return '';
   const name=viewName();
-  if(brush==='EA'&&curY>=2027){const ea=eaInfo(name,curY);return ' · llevas <b>'+ea.used+'</b> de '+ea.days+' · <b>'+(ea.daysLeft>0?'quedan '+ea.daysLeft+' ('+fmtN(ea.left)+' h)':'no te quedan días')+'</b> · solo mañanas y tardes';}
+  if(brush==='EA'&&curY>=2027){const ea=eaInfo(name,curY);return ' · llevas <b>'+ea.used+'</b> de '+ea.days+' · <b>'+(ea.daysLeft>0?'quedan '+ea.daysLeft+' ('+fmtN(ea.left)+' h)':'no te quedan días')+'</b> · mañanas y tardes de enero a marzo';}
   const al=allowOf(name,curY)[brush];const u=usedOf(name,curY,brush);
   return ' · llevas <b>'+u.n+'</b>'+(al!=null&&al!==''?' de '+al+' · <b>'+(al-u.n<0?'te pasas '+(u.n-al):'quedan '+(al-u.n))+'</b>':'')+(u.skip?' · '+u.skip+' sobre turno':'');
 }
@@ -1283,6 +1284,7 @@ function setDay(d,v){
   const k=key(curY,curM);const mo=monthOf(name,k);
   if((mo.days[d]||'')===v)return false;
   if(v==='EA'){const cur=mo.days[d]||'';if(cur==='N'){toast('El exceso de jornada no se puede coger en una noche');return false;}
+    if(curY>=2027&&curM>2){toast('El exceso de jornada del año anterior solo se puede coger de enero a marzo');return false;}
     if(curY>=2027){const ea=eaInfo(name,curY);if(ea.daysLeft<=0){toast(!ea.bank?'No tienes exceso de jornada. Pon tus horas en «Mis días»':'No tienes exceso de jornada suficiente'+(ea.left?' (te quedan '+fmtN(ea.left)+' h)':''));return false;}}}
   const prev=Object.prototype.hasOwnProperty.call(mo.ed,d)?mo.ed[d]:undefined;
   rqGone=false;undoStack.push({name,k,d,prev,rq:reqOf(name,dsOf(curY,curM,d)),ac:acRaw(name,dsOf(curY,curM,d)),hd:hdRaw(name,dsOf(curY,curM,d))});if(undoStack.length>100)undoStack.shift();
