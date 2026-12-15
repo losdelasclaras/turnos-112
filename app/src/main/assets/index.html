@@ -519,7 +519,7 @@ st.fest=st.fest||{};
       else if(d.c==='F1'||!t.h)t.h=d.h;}
     st.fixTipos=1;}
   // Baja (IT) de serie para todos (una sola vez)
-  if(!st.fixIT){const d=DEF.find(x=>x.c==='IT');if(!st.types.some(x=>x.c==='IT')){const us=new Set(st.types.map(x=>hex(x.col).toLowerCase()));st.types.push({...d,col:us.has(d.col)?(SW.find(c=>!us.has(c))||d.col):d.col});}st.fixIT=1;}
+  if(!st.fixIT){const d=DEF.find(x=>x.c==='IT');if(!st.types.some(x=>x.c==='IT'||(/\bIT\b|incapacidad|baja/i.test(x.l||'')&&!/sin IT/i.test(x.l||'')))){const us=new Set(st.types.map(x=>hex(x.col).toLowerCase()));st.types.push({...d,col:us.has(d.col)?(SW.find(c=>!us.has(c))||d.col):d.col});}st.fixIT=1;}
   // Las vacaciones son 22 días (antes la app ponía 23 por error): una sola vez, quita los 23 guardados para que salga el 22
   if(!st.fixV22){for(const p in (st.allow||{}))for(const y in st.allow[p]){const a=st.allow[p][y];if(a&&a.V===23)delete a.V;}st.fixV22=1;}
   for(const t of st.types){if(NICE[t.c]&&/Lbr\.|antig[üu]ed$|Asuntos/.test(t.l))t.l=NICE[t.c];if(['V','LD','VA','BS'].includes(t.c))t.h=0;}
@@ -1499,13 +1499,17 @@ function hdSave(){
 const bajasOf=name=>((st.bajas||{})[norm(name||'')]||[]);
 const itPrev=(name,ds)=>{for(const r of bajasOf(name))if(r.pc&&r.pc[ds])return r.pc[ds];return '';};
 const bajaAt=(name,ds)=>bajasOf(name).find(r=>r.a<=ds&&ds<=r.b);
-function itHours(name,orig,y,m,d){const pc=itPrev(name,dsOf(y,m,d))||orig||'';if(!pc||pc==='IT'||pc==='.')return 0;return pc==='N'?nightH(y,m,d):hoursOf(pc,'',y,m,d);}
+// La baja es el tipo IT, o uno hecho a mano que se llame IT, baja o incapacidad (no «Enfermedad sin IT»)
+const isITt=t=>!!t&&(t.c==='IT'||(/\bIT\b|incapacidad|baja/i.test(t.l||'')&&!/sin IT/i.test(t.l||'')));
+const isIT=c=>!!c&&isITt(T(c));
+const itCode=()=>{const t=st.types.find(x=>x.c==='IT')||st.types.find(isITt);return t?t.c:'IT';};
+function itHours(name,orig,y,m,d){const pc=itPrev(name,dsOf(y,m,d))||orig||'';if(!pc||isIT(pc)||pc==='.')return 0;return pc==='N'?nightH(y,m,d):hoursOf(pc,'',y,m,d);}
 const dsAdd=(ds,n)=>{const [y,m,d]=ds.split('-').map(Number);const t=new Date(y,m-1,d+n);return dsOf(t.getFullYear(),t.getMonth(),t.getDate());};
 const dsTxt=ds=>{const [y,m,d]=ds.split('-').map(Number);return d+' de '+MES[m-1]+(y!==new Date().getFullYear()?' de '+y:'');};
 function itMark(name,r,from,to){let n=0;for(let ds=from;ds<=to;ds=dsAdd(ds,1)){const [y,m,d]=ds.split('-').map(Number);const k=key(y,m-1);const mo=monthOf(name,k);const cur=mo.days[d]||'';
-  if(cur==='IT')continue;(r.pc??={})[ds]=cur||'.';setEdit(name,k,d,'IT');n++;}return n;}
+  if(isIT(cur))continue;(r.pc??={})[ds]=cur||'.';setEdit(name,k,d,itPanel.code||itCode());n++;}return n;}
 function itUnmark(name,r,from){let n=0;for(const ds of Object.keys(r.pc||{}))if(ds>=from){const [y,m,d]=ds.split('-').map(Number);const k=key(y,m-1);const mo=monthOf(name,k);
-  if((mo.days[d]||'')==='IT'){const pc=r.pc[ds]==='.'?'':r.pc[ds];setEdit(name,k,d,(mo.orig[d]||'')===pc?undefined:pc);n++;}delete r.pc[ds];}return n;}
+  if(isIT(mo.days[d]||'')){const pc=r.pc[ds]==='.'?'':r.pc[ds];setEdit(name,k,d,(mo.orig[d]||'')===pc?undefined:pc);n++;}delete r.pc[ds];}return n;}
 // Deshacer: guarda las bajas y los cambios de la persona antes de cada operación
 function itSnap(name){const p=norm(name);undoStack.push({it:1,name,bajas:JSON.parse(JSON.stringify((st.bajas||{})[p]||[])),edits:JSON.parse(JSON.stringify(st.edits[p]||{}))});if(undoStack.length>100)undoStack.shift();}
 function itUndo(u){const p=norm(u.name);(st.bajas??={})[p]=u.bajas;if(Object.keys(u.edits).length)st.edits[p]=u.edits;else delete st.edits[p];}
@@ -1530,7 +1534,7 @@ function itSave(){const name=viewName();const a=$('itA').value,b=$('itB').value;
 function itAlta(){const name=viewName();const ds=itPanel.ds;const L=bajasOf(name);const r=bajaAt(name,ds);if(!r)return;itSnap(name);
   itUnmark(name,r,ds);if(ds<=r.a)L.splice(L.indexOf(r),1);else r.b=dsAdd(ds,-1);save();closeSheet();render();toast('Alta desde el '+dsTxt(ds)+': vuelven tus turnos',true);}
 function itDel(){const name=viewName();const L=bajasOf(name);const r=bajaAt(name,itPanel.ds);if(!r)return;itSnap(name);itUnmark(name,r,'0000');L.splice(L.indexOf(r),1);save();closeSheet();render();toast('Baja quitada',true);}
-const dayHours=(name,c,orig,y,m,d)=>c==='IT'?itHours(name,orig,y,m,d):isCurso(c)&&hdRaw(name,dsOf(y,m,d))!=null?hdRaw(name,dsOf(y,m,d)):hoursOf(c,orig,y,m,d)*(acOf(name,dsOf(y,m,d),c)?AC_X:1);
+const dayHours=(name,c,orig,y,m,d)=>isIT(c)?itHours(name,orig,y,m,d):isCurso(c)&&hdRaw(name,dsOf(y,m,d))!=null?hdRaw(name,dsOf(y,m,d)):hoursOf(c,orig,y,m,d)*(acOf(name,dsOf(y,m,d),c)?AC_X:1);
 function acPanel(d){
   const name=viewName();if(!name){toast('Primero sube una hoja y elige tu nombre');return;}
   editDay.d=d;const c=monthOf(name,key(curY,curM)).days[d]||'';const on=acOf(name,dsOf(curY,curM,d),c);
@@ -1745,7 +1749,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.d&&b.classList.contains('day')){
     const d=+b.dataset.d;
     if(brush==='@AC'){acPanel(d);return;}
-    if(brush==='IT'){itTap(dsOf(curY,curM,d));return;}
+    if(isIT(brush)){itPanel.code=brush;itTap(dsOf(curY,curM,d));return;}
     if(brush!==null){const mo=monthOf(viewName(),key(curY,curM));const cur=mo.days[d]||'';const v=cur===brush&&brush!==''&&(mo.orig[d]||'')!==brush?(mo.orig[d]||''):brush;if(setDay(d,v)){save();render();if(rqGone)toast('Quitada la marca del permiso del día '+d,true);}return;}
     return editDay(d);
   }
@@ -1778,7 +1782,7 @@ document.addEventListener('click',e=>{
   else if(a==='cqGo'){cqFromText($('cqTxt').value);}
   else if(a==='payEdit'){payPanel();}
   else if(a==='evMes'){evPanel();}
-  else if(a==='itOpen'){itPanel(itPanel.ds);}
+  else if(a==='itOpen'){if(!isIT(itPanel.code))itPanel.code=itCode();itPanel(itPanel.ds);}
   else if(a==='itSave'){itSave();}
   else if(a==='itAlta'){itAlta();}
   else if(a==='itDel'){itDel();}
@@ -1910,7 +1914,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='15 dic, 15:04',APP_TS=+'1797343456'||0;
+const APP_BUILD='15 dic, 15:17',APP_TS=+'1797344247'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
