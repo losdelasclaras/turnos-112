@@ -209,6 +209,9 @@ main{padding-block:4px 48px}
 .names{display:grid;gap:4px;max-height:46vh;overflow:auto}
 .names button{background:var(--bg);text-align:left;font-weight:500;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .names button span{font-size:13px;color:var(--mute);white-space:nowrap}
+.itnav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px}.itnav b{font-size:18px;text-transform:capitalize}.itnav button{min-width:48px;font-size:22px}
+.itgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}.itgrid .itw{text-align:center;font-size:12px;color:var(--mute);font-weight:700}
+.itgrid .itc{display:flex;align-items:center;justify-content:center;height:44px;border-radius:10px;font-weight:700;font-size:16px;padding:0}.itgrid .itc.off{color:var(--mute);opacity:.4}.itgrid .itc.st{outline:2px solid #0f9d8a}
 .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0 12px}
 .pick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:68px;padding:6px}
 .pick button b{font:700 24px/1 "Barlow Condensed",sans-serif}
@@ -308,7 +311,6 @@ main{padding-block:4px 48px}
 </main>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span></div>
-<input type="date" id="itPick" aria-label="Último día de baja (revisión o alta)" tabindex="-1" style="position:fixed;left:50%;bottom:40%;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none">
 <div class="instbar" id="updBar" role="status" hidden><span>Hay una versión nueva</span><button class="go" id="updGo">Actualizar</button><button class="x" id="updX" aria-label="Ahora no">✕</button></div>
 <div class="instbar" id="grpBar" hidden><span>Recibe la cartelera actualizada</span><button class="go" id="grpGo">Poner contraseña</button><button class="x" id="grpX" aria-label="No mostrar más">✕</button></div>
 <div class="instbar" id="instBar" hidden><span>Instala Mis turnos en el móvil</span><button class="go" id="instGo">Instalar</button><button class="x" id="instX" aria-label="No mostrar más">✕</button></div>
@@ -1381,7 +1383,7 @@ function eaRow(name,y){
   return '<div class="dr"><span class="dl"><i class="dot" style="background:'+hex(t.col)+'"></i>'+esc(t.l)+'</span><label class="dh">Horas<input type="number" min="0" max="999" step="0.5" inputmode="decimal" data-allow="EA" value="'+man+'" placeholder="'+ph+'"></label><span class="du">'+ea.used+' usados'+(b?'<small>'+ea.days+' día'+(ea.days===1?'':'s')+' con '+fmtN(ea.h)+' h</small>':'')+'</span><span class="dq '+(!b?'':ea.daysLeft<0?'neg':ea.daysLeft===0?'zero':'pos')+'">'+q+'</span></div><p class="note" style="margin:2px 4px 0">'+(b&&b.auto?'Horas de exceso sacadas del resumen de '+(y-1)+'; puedes cambiarlas. ':'Pon las horas de exceso de '+(y-1)+'. ')+'Se gastan de enero a marzo; lo que no uses se pierde. Cada día EA gasta 7 h, solo en mañana o tarde; si te quedan 3 h o más, te da para un día.</p>';
 }
 function brushInfo(){
-  if(brush==='@AC')return ': toca el día y elige el turno';if(!brush||working(brush))return '';
+  if(brush==='@AC')return ': toca el día y elige el turno';if(isIT(brush))return ': toca el día que empieza la baja y luego el de la revisión o alta';if(!brush||working(brush))return '';
   const name=viewName();
   if(brush==='EA'&&curY>=2027){const ea=eaInfo(name,curY);return ' · llevas <b>'+ea.used+'</b> de '+ea.days+' · <b>'+(ea.daysLeft>0?'quedan '+ea.daysLeft+' ('+fmtN(ea.left)+' h)':'no te quedan días')+'</b> · mañanas y tardes de enero a marzo';}
   const al=allowOf(name,curY)[brush];const u=usedOf(name,curY,brush);
@@ -1501,7 +1503,7 @@ const bajasOf=name=>((st.bajas||{})[norm(name||'')]||[]);
 const itPrev=(name,ds)=>{for(const r of bajasOf(name))if(r.pc&&r.pc[ds])return r.pc[ds];return '';};
 const bajaAt=(name,ds)=>bajasOf(name).find(r=>r.a<=ds&&ds<=r.b);
 // La baja es el tipo IT, o uno hecho a mano que se llame IT, baja o incapacidad (no «Enfermedad sin IT»)
-const isITt=t=>!!t&&(t.c==='IT'||(/\bIT\b|incapacidad|baja/i.test(t.l||'')&&!/sin IT/i.test(t.l||'')));
+const isITt=t=>!!t&&(t.c==='IT'||(/\bI\.?\s?T\b\.?|incap|baja/i.test((t.l||'')+' '+(t.c||''))&&!/sin I\.?\s?T/i.test(t.l||'')));
 const isIT=c=>!!c&&isITt(T(c));
 const itCode=()=>{const t=st.types.find(x=>x.c==='IT')||st.types.find(isITt);return t?t.c:'IT';};
 function itHours(name,orig,y,m,d){const pc=itPrev(name,dsOf(y,m,d))||orig||'';if(!pc||isIT(pc)||pc==='.')return 0;return pc==='N'?nightH(y,m,d):hoursOf(pc,'',y,m,d);}
@@ -1527,8 +1529,14 @@ function itPanel(ds){const name=viewName();if(!name){toast('Primero sube una hoj
    +'<div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="itSave">Guardar</button></div>');}
 function itSave(){itSaveAB($('itA').value,$('itB').value);}
 // Baja nueva de un toque: se abre directamente el calendario para elegir la revisión o el alta, y al elegirla se guarda
-function itQuick(ds){itPanel.ds=ds;const i=$('itPick');i.min=ds;i.value='';i.dataset.done='';
-  try{if(typeof i.showPicker!=='function')throw 0;i.showPicker();}catch(e){itPanel(ds);}}
+function itQuick(ds){itPanel.ds=ds;const [y,m]=ds.split('-').map(Number);itCal.y=y;itCal.m=m-1;itCal();}
+function itCal(){const ds=itPanel.ds,y=itCal.y,m=itCal.m;const nd=nDays(y,m);const f=(new Date(y,m,1).getDay()+6)%7;
+  let g='';for(let i=0;i<f;i++)g+='<span></span>';
+  for(let d=1;d<=nd;d++){const x=dsOf(y,m,d);g+=x<ds?'<span class="itc off">'+d+'</span>':'<button class="itc'+(x===ds?' st':'')+'" data-act="itPickD" data-v="'+x+'">'+d+'</button>';}
+  openSheet('<h2>Baja (IT) desde el '+dsTxt(ds)+'</h2><p><b>¿Hasta qué día?</b> Toca el día de la revisión o del alta.</p>'
+   +'<div class="itnav"><button data-act="itCalM" data-v="-1" aria-label="Mes anterior">‹</button><b>'+MES[m]+' '+y+'</b><button data-act="itCalM" data-v="1" aria-label="Mes siguiente">›</button></div>'
+   +'<div class="itgrid">'+['L','M','X','J','V','S','D'].map(x=>'<span class="itw">'+x+'</span>').join('')+g+'</div>'
+   +'<div class="row"><button data-act="close">Cancelar</button></div>');}
 function itSaveAB(a,b){const name=viewName();if(!a||!b){toast('Pon las dos fechas');return;}if(b<a){toast('La revisión no puede ser antes del primer día de baja');return;}
   const p=norm(name);const L=(st.bajas??={})[p]??=[];let r=bajaAt(name,itPanel.ds);
   if(L.some(x=>x!==r&&x.a<=b&&a<=x.b)){toast('Se pisa con otra baja ya puesta');return;}
@@ -1787,6 +1795,8 @@ document.addEventListener('click',e=>{
   else if(a==='cqGo'){cqFromText($('cqTxt').value);}
   else if(a==='payEdit'){payPanel();}
   else if(a==='evMes'){evPanel();}
+  else if(a==='itPickD'){itSaveAB(itPanel.ds,b.dataset.v);}
+  else if(a==='itCalM'){itCal.m+=+b.dataset.v;if(itCal.m<0){itCal.m=11;itCal.y--;}if(itCal.m>11){itCal.m=0;itCal.y++;}itCal();}
   else if(a==='itQuick'){if(!isIT(itPanel.code))itPanel.code=itCode();closeSheet();itQuick(itPanel.ds);}
   else if(a==='itOpen'){if(!isIT(itPanel.code))itPanel.code=itCode();itPanel(itPanel.ds);}
   else if(a==='itSave'){itSave();}
@@ -1872,7 +1882,6 @@ document.addEventListener('click',e=>{
   else if(a==='delOk'){delete st.sheets[key(curY,curM)];save();closeSheet();render();}
 });
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.act==='nfSame'){st.nfSame=e.target.checked;save();render();}});
-$('itPick').addEventListener('change',e=>{const i=e.target;if(!i.value||i.dataset.done)return;i.dataset.done='1';itSaveAB(itPanel.ds,i.value);});
 document.addEventListener('input',e=>{
   if(e.target.dataset&&e.target.dataset.jor){const y=e.target.dataset.jor;const v=parseFloat(e.target.value);(st.jornada??={});if(isNaN(v))delete st.jornada[y];else st.jornada[y]=v;clearTimeout(renderSum.t);renderSum.t=setTimeout(()=>{save();render();const el=document.querySelector('[data-jor]');if(el){el.focus();}},700);return;}
   if(e.target.dataset&&e.target.dataset.allow!==undefined){const p=norm(viewName()||'');const al=((st.allow??={})[p]??={})[curY]??={};const v=e.target.value;if(v==='')delete al[e.target.dataset.allow];else al[e.target.dataset.allow]=e.target.dataset.allow==='EA'?Math.max(0,Math.round((parseFloat(String(v).replace(',','.'))||0)*100)/100):Math.max(0,parseInt(v,10)||0);clearTimeout(renderDays.t);renderDays.t=setTimeout(()=>{save();const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.allow:null;render();if(f!=null){const el=document.querySelector('[data-allow="'+CSS.escape(f)+'"]');if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n);}catch(_){}}}},500);return;}
@@ -1921,7 +1930,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='15 dic, 15:22',APP_TS=+'1797344565'||0;
+const APP_BUILD='15 dic, 15:39',APP_TS=+'1797345571'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
