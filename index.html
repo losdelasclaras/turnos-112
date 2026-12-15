@@ -100,6 +100,7 @@ main{padding-block:4px 48px}
 .ag-f input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-size:16px}
 .ag-f input[type=time]{width:7.2em;padding:0 6px}
 .ntr{text-align:left;width:100%;font-weight:500}
+.day .ob.ob2{top:27px}
 .day .ob{position:absolute;top:5px;right:6px;min-width:18px;height:18px;padding:0 3px;border-radius:5px;font:700 12px/18px Barlow,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--card);text-decoration:line-through}
 .day.ed:has(.ob)::after{display:none}
 .day .fs{display:inline-block;font-size:13px;line-height:1;color:inherit;opacity:1}
@@ -1005,7 +1006,7 @@ function render(){
     const today=d===now.getDate()&&curM===now.getMonth()&&curY===now.getFullYear();
     const ed=Object.prototype.hasOwnProperty.call(mo.ed,d);const fe=isFest(curY,curM,d);const fk=festKind(curY,curM,d,c);if(fk)(fcnt[fk]=(fcnt[fk]||0)+1);{const pv=payOf(curY,curM,d,c);if(pv)payM+=pv[1];}const ds_=k+'-'+String(d).padStart(2,'0');const swo=swapsOf().find(s=>s.date===ds_||s.back===ds_);const sw=!!swo;const swn=swo&&swo.with?cap(String(swo.with).toLowerCase().split(/\s+/)[0]):'';
     const rq=reqOf(vn,ds_),ac=acOf(vn,ds_,c);if(ac)acN++;
-    h+='<button class="day'+(rq?' rq-'+rq:'')+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ac?' (autocobertura)':'')+(ed?' (cambiado)':'')+(rq?' ('+RQ[rq][0].toLowerCase()+')':'')+'">'+(swn?'<span class="swn">⇄'+esc(swn)+'</span>':'')+(()=>{const nl=notesOf(curY,curM,d);return nl.length?'<span class="nt" title="'+esc(nl.map(x=>(x.t?x.t+' ':'')+x.txt).join(' · '))+'">'+esc(nl[0].txt)+(nl.length>1?' +'+(nl.length-1):'')+'</span>':'';})()+(ac?'<span class="acb" title="Autocobertura">AC</span>':'')+(rq?'<span class="rqb" title="'+RQ[rq][0]+'">'+RQ[rq][1]+'<span class="rqt"> '+RQ[rq][0]+'</span></span>':'')+'<span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(()=>{const ps=posOf(vn,k,d);return ps?' '+ambB(ps):'';})()+(sw&&!swn?' <span class="sb" title="Cambio">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
+    h+='<button class="day'+(rq?' rq-'+rq:'')+(c?' has':'')+(today?' today':'')+(ed?' ed':'')+(fe?' fest':'')+(fk?' fsh':'')+'" style="'+sty(c)+'" data-d="'+d+'" aria-label="'+d+' de '+MES[curM]+(fe?' (festivo)':'')+(fk==='n'?' (noche festiva)':fk==='d'?' (turno festivo)':'')+': '+esc(t?t.l:(c||'libre'))+(ac?' (autocobertura)':'')+(ed?' (cambiado)':'')+(rq?' ('+RQ[rq][0].toLowerCase()+')':'')+'">'+(swn?'<span class="swn">⇄'+esc(swn)+'</span>':'')+(()=>{const nl=notesOf(curY,curM,d);return nl.length?'<span class="nt" title="'+esc(nl.map(x=>(x.t?x.t+' ':'')+x.txt).join(' · '))+'">'+esc(nl[0].txt)+(nl.length>1?' +'+(nl.length-1):'')+'</span>':'';})()+(ac?'<span class="acb" title="Autocobertura">AC</span>':'')+(rq?'<span class="rqb" title="'+RQ[rq][0]+'">'+RQ[rq][1]+'<span class="rqt"> '+RQ[rq][0]+'</span></span>':'')+'<span class="n">'+d+(fe&&!fk?' <span class="fb">F</span>':'')+(()=>{const ps=posOf(vn,k,d);return ps?' '+ambB(ps):'';})()+(sw&&!swn?' <span class="sb" title="Cambio">⇄</span>':'')+(ed&&mo.orig[d]&&mo.orig[d]!==c?(()=>{const ot=T(mo.orig[d]);return ' <span class="ob" title="Turno original: '+esc(ot?ot.l:mo.orig[d])+'" style="background:'+hex(ot?ot.col:'#6b7280')+';color:'+inkOn(ot?ot.col:'#6b7280')+'">'+esc(mo.orig[d])+'</span>';})():'')+(()=>{if(!isIT(c))return '';const pc=itPrev(vn,dsOf(curY,curM,d));if(!pc||pc==='.'||pc===mo.orig[d]||working(pc))return '';const pt=T(pc);return ' <span class="ob ob2" title="Tenías pedido: '+esc(pt?pt.l:pc)+' (te lo devuelven)" style="background:'+hex(pt?pt.col:'#6b7280')+';color:'+inkOn(pt?pt.col:'#6b7280')+'">'+esc(pc)+'</span>';})()+'</span>'+(c?'<span class="s">'+esc(c)+'</span><span class="lab">'+esc(t?t.l:'')+'</span>':'')+'</button>';
   }
   $('days').innerHTML=h;fitDays();
   const pChip=payM?'<button class="chip pchip" data-act="payEdit">Pluses del mes <b>'+eur(payM)+'</b></button>':'';
@@ -1506,7 +1507,7 @@ const bajaAt=(name,ds)=>bajasOf(name).find(r=>r.a<=ds&&ds<=r.b);
 const isITt=t=>!!t&&(t.c==='IT'||(/\bI\.?\s?T\b\.?|incap|baja/i.test((t.l||'')+' '+(t.c||''))&&!/sin I\.?\s?T/i.test(t.l||'')));
 const isIT=c=>!!c&&isITt(T(c));
 const itCode=()=>{const t=st.types.find(x=>x.c==='IT')||st.types.find(isITt);return t?t.c:'IT';};
-function itHours(name,orig,y,m,d){const pc=itPrev(name,dsOf(y,m,d))||orig||'';if(!pc||isIT(pc)||pc==='.')return 0;return pc==='N'?nightH(y,m,d):hoursOf(pc,'',y,m,d);}
+function itHours(name,orig,y,m,d){let pc=itPrev(name,dsOf(y,m,d))||orig||'';if(!working(pc))pc=orig||'';if(!pc||isIT(pc)||pc==='.'||!working(pc))return 0;return pc==='N'?nightH(y,m,d):hoursOf(pc,'',y,m,d);}
 const dsAdd=(ds,n)=>{const [y,m,d]=ds.split('-').map(Number);const t=new Date(y,m-1,d+n);return dsOf(t.getFullYear(),t.getMonth(),t.getDate());};
 const dsTxt=ds=>{const [y,m,d]=ds.split('-').map(Number);return d+' de '+MES[m-1]+(y!==new Date().getFullYear()?' de '+y:'');};
 function itMark(name,r,from,to){let n=0;for(let ds=from;ds<=to;ds=dsAdd(ds,1)){const [y,m,d]=ds.split('-').map(Number);const k=key(y,m-1);const mo=monthOf(name,k);const cur=mo.days[d]||'';
@@ -1932,7 +1933,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='15 dic, 15:42',APP_TS=+'1797345778'||0;
+const APP_BUILD='15 dic, 15:47',APP_TS=+'1797346034'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
