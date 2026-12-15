@@ -308,6 +308,7 @@ main{padding-block:4px 48px}
 </main>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span></div>
+<input type="date" id="itPick" aria-label="Último día de baja (revisión o alta)" tabindex="-1" style="position:fixed;left:50%;bottom:40%;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none">
 <div class="instbar" id="updBar" role="status" hidden><span>Hay una versión nueva</span><button class="go" id="updGo">Actualizar</button><button class="x" id="updX" aria-label="Ahora no">✕</button></div>
 <div class="instbar" id="grpBar" hidden><span>Recibe la cartelera actualizada</span><button class="go" id="grpGo">Poner contraseña</button><button class="x" id="grpX" aria-label="No mostrar más">✕</button></div>
 <div class="instbar" id="instBar" hidden><span>Instala Mis turnos en el móvil</span><button class="go" id="instGo">Instalar</button><button class="x" id="instX" aria-label="No mostrar más">✕</button></div>
@@ -1516,7 +1517,7 @@ function itUndo(u){const p=norm(u.name);(st.bajas??={})[p]=u.bajas;if(Object.key
 // Pincel IT: fuera de una baja pregunta hasta cuándo; dentro, si quieres el alta desde ese día
 function itTap(ds){const name=viewName();if(!name){toast('Primero sube una hoja y elige tu nombre');return;}const r=bajaAt(name,ds);itPanel.ds=ds;
   if(r)openSheet('<h2>¿Alta desde el '+dsTxt(ds)+'?</h2><p>Estás de baja del <b>'+dsTxt(r.a)+'</b> al <b>'+dsTxt(r.b)+'</b>. Si te dan el alta, se quitan las IT desde este día y vuelven tus turnos.</p><div class="row" style="flex-direction:column;align-items:stretch"><button class="pri" data-act="itAlta">Sí, alta desde el '+dsTxt(ds)+'</button><button data-act="itOpen">Cambiar la fecha de revisión</button><button data-act="close">Cancelar</button></div>');
-  else itPanel(ds);}
+  else itQuick(ds);}
 function itPanel(ds){const name=viewName();if(!name){toast('Primero sube una hoja y elige tu nombre');return;}const r=bajaAt(name,ds);itPanel.ds=ds;
   openSheet('<h2>'+(r?'Baja (IT)':'Baja (IT) desde el '+dsTxt(ds))+'</h2>'+(r?'<p>Del <b>'+dsTxt(r.a)+'</b> al <b>'+dsTxt(r.b)+'</b>.</p>':'<p>Cuenta las horas del turno que tenías cada día (mañana, tarde o noche) en el mes y en el año, pero no cobra pluses.</p>')
    +(r?'<div class="sel2" style="align-items:end"><label class="fl">Desde<input type="date" class="search" id="itA" value="'+r.a+'"></label><label class="fl">Revisión o alta<input type="date" class="search" id="itB" min="'+r.a+'" value="'+r.b+'"></label></div>'
@@ -1524,7 +1525,11 @@ function itPanel(ds){const name=viewName();if(!name){toast('Primero sube una hoj
    +'<p class="note">Se ponen en IT todos los días hasta esa fecha, libres incluidos. En pequeño se queda el turno que tenías, por si coges el alta antes. Si en la revisión te la alargan, toca un día de la baja y cambia la fecha.</p>'
    +(r?'<div class="row"><button data-act="itAlta">Alta desde el '+dsTxt(ds)+'</button><button data-act="itDel" class="danger">Quitar la baja entera</button></div>':'')
    +'<div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="itSave">Guardar</button></div>');}
-function itSave(){const name=viewName();const a=$('itA').value,b=$('itB').value;if(!a||!b){toast('Pon las dos fechas');return;}if(b<a){toast('La revisión no puede ser antes del primer día de baja');return;}
+function itSave(){itSaveAB($('itA').value,$('itB').value);}
+// Baja nueva de un toque: se abre directamente el calendario para elegir la revisión o el alta, y al elegirla se guarda
+function itQuick(ds){itPanel.ds=ds;const i=$('itPick');i.min=ds;i.value='';i.dataset.done='';
+  try{if(typeof i.showPicker!=='function')throw 0;i.showPicker();}catch(e){itPanel(ds);}}
+function itSaveAB(a,b){const name=viewName();if(!a||!b){toast('Pon las dos fechas');return;}if(b<a){toast('La revisión no puede ser antes del primer día de baja');return;}
   const p=norm(name);const L=(st.bajas??={})[p]??=[];let r=bajaAt(name,itPanel.ds);
   if(L.some(x=>x!==r&&x.a<=b&&a<=x.b)){toast('Se pisa con otra baja ya puesta');return;}
   itSnap(name);
@@ -1728,7 +1733,7 @@ function editDay(d){
   {const ds=dsOf(curY,curM,d);const r=bajaAt(viewName(),ds);const pn=$('panel');const rows=pn.querySelectorAll(':scope>.row');const last=rows[rows.length-1];
     const div=document.createElement('div');div.className='rqbox';
     div.innerHTML=r?'<b>Baja (IT)</b> del '+dsTxt(r.a)+' al '+dsTxt(r.b)+'<div class="rqbtns"><button data-act="itAlta" class="pri">Alta desde este día</button><button data-act="itOpen">Cambiar fechas</button></div>'
-      :'<div class="rqbtns"><button data-act="itOpen">Baja (IT) desde este día</button></div>';
+      :'<div class="rqbtns"><button data-act="itQuick">Baja (IT) desde este día</button></div>';
     itPanel.ds=ds;if(last)pn.insertBefore(div,last);else pn.appendChild(div);}
   if(isMe()){const ds=dsOf(curY,curM,d);const cur=reqOf(viewName(),ds);
     if(cur||c){const pn=$('panel');const rows=pn.querySelectorAll(':scope>.row');const last=rows[rows.length-1];
@@ -1782,6 +1787,7 @@ document.addEventListener('click',e=>{
   else if(a==='cqGo'){cqFromText($('cqTxt').value);}
   else if(a==='payEdit'){payPanel();}
   else if(a==='evMes'){evPanel();}
+  else if(a==='itQuick'){if(!isIT(itPanel.code))itPanel.code=itCode();closeSheet();itQuick(itPanel.ds);}
   else if(a==='itOpen'){if(!isIT(itPanel.code))itPanel.code=itCode();itPanel(itPanel.ds);}
   else if(a==='itSave'){itSave();}
   else if(a==='itAlta'){itAlta();}
@@ -1866,6 +1872,7 @@ document.addEventListener('click',e=>{
   else if(a==='delOk'){delete st.sheets[key(curY,curM)];save();closeSheet();render();}
 });
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.act==='nfSame'){st.nfSame=e.target.checked;save();render();}});
+$('itPick').addEventListener('change',e=>{const i=e.target;if(!i.value||i.dataset.done)return;i.dataset.done='1';itSaveAB(itPanel.ds,i.value);});
 document.addEventListener('input',e=>{
   if(e.target.dataset&&e.target.dataset.jor){const y=e.target.dataset.jor;const v=parseFloat(e.target.value);(st.jornada??={});if(isNaN(v))delete st.jornada[y];else st.jornada[y]=v;clearTimeout(renderSum.t);renderSum.t=setTimeout(()=>{save();render();const el=document.querySelector('[data-jor]');if(el){el.focus();}},700);return;}
   if(e.target.dataset&&e.target.dataset.allow!==undefined){const p=norm(viewName()||'');const al=((st.allow??={})[p]??={})[curY]??={};const v=e.target.value;if(v==='')delete al[e.target.dataset.allow];else al[e.target.dataset.allow]=e.target.dataset.allow==='EA'?Math.max(0,Math.round((parseFloat(String(v).replace(',','.'))||0)*100)/100):Math.max(0,parseInt(v,10)||0);clearTimeout(renderDays.t);renderDays.t=setTimeout(()=>{save();const f=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.allow:null;render();if(f!=null){const el=document.querySelector('[data-allow="'+CSS.escape(f)+'"]');if(el){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n);}catch(_){}}}},500);return;}
@@ -1914,7 +1921,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='15 dic, 15:17',APP_TS=+'1797344247'||0;
+const APP_BUILD='15 dic, 15:22',APP_TS=+'1797344565'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
