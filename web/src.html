@@ -1351,7 +1351,7 @@ function itHours(name,orig,y,m,d){const pc=itPrev(name,dsOf(y,m,d))||orig||'';if
 const dsAdd=(ds,n)=>{const [y,m,d]=ds.split('-').map(Number);const t=new Date(y,m-1,d+n);return dsOf(t.getFullYear(),t.getMonth(),t.getDate());};
 const dsTxt=ds=>{const [y,m,d]=ds.split('-').map(Number);return d+' de '+MES[m-1]+(y!==new Date().getFullYear()?' de '+y:'');};
 function itMark(name,r,from,to){let n=0;for(let ds=from;ds<=to;ds=dsAdd(ds,1)){const [y,m,d]=ds.split('-').map(Number);const k=key(y,m-1);const mo=monthOf(name,k);const cur=mo.days[d]||'';
-  if(isIT(cur))continue;(r.pc??={})[ds]=cur||'.';setEdit(name,k,d,itPanel.code||itCode());n++;}return n;}
+  if(isIT(cur)&&itPrev(name,ds))continue;(r.pc??={})[ds]=isIT(cur)?((mo.orig[d]&&!isIT(mo.orig[d]))?mo.orig[d]:'.'):(cur||'.');setEdit(name,k,d,itPanel.code||itCode());n++;}return n;}
 function itUnmark(name,r,from){let n=0;for(const ds of Object.keys(r.pc||{}))if(ds>=from){const [y,m,d]=ds.split('-').map(Number);const k=key(y,m-1);const mo=monthOf(name,k);
   if(isIT(mo.days[d]||'')){const pc=r.pc[ds]==='.'?'':r.pc[ds];setEdit(name,k,d,(mo.orig[d]||'')===pc?undefined:pc);n++;}delete r.pc[ds];}return n;}
 // Deshacer: guarda las bajas y los cambios de la persona antes de cada operación
@@ -1610,6 +1610,8 @@ document.addEventListener('click',e=>{
   if(b.dataset.m!==undefined&&b.classList.contains('mini')){curM=+b.dataset.m;render();window.scrollTo({top:0,behavior:'smooth'});return;}
   if(b.dataset.name!==undefined){const n=b.dataset.name;if(pickMode==='me'){st.me=n;st.view='';}else st.view=norm(n)===norm(st.me)?'':n;undoStack=[];save();closeSheet();render();toast(pickMode==='me'?'Hola, '+n:(isMe()?'Tus turnos':'Viendo a '+n));return;}
   if(b.dataset.ac!==undefined){acSet(editDay.d,b.dataset.ac);return;}
+  // Elegir IT en el panel del día abre la baja (calendario hasta la revisión o alta); dentro de una baja, ofrece el alta
+  if(b.dataset.set!==undefined&&isIT(b.dataset.set)){itPanel.code=b.dataset.set;itTap(dsOf(curY,curM,editDay.d));return;}
   if(b.dataset.set!==undefined){const d_=editDay.d,n_=viewName(),c_=b.dataset.set;if(n_&&acOf(n_,dsOf(curY,curM,d_),c_)&&(monthOf(n_,key(curY,curM)).days[d_]||'')===c_){const mo=monthOf(n_,key(curY,curM));undoStack.push({name:n_,k:key(curY,curM),d:d_,prev:Object.prototype.hasOwnProperty.call(mo.ed,d_)?mo.ed[d_]:undefined,rq:reqOf(n_,dsOf(curY,curM,d_)),ac:c_});acPut(n_,dsOf(curY,curM,d_),'');save();closeSheet();render();toast('Día '+d_+' sin autocobertura',true);return;}
     if(setDay(editDay.d,b.dataset.set)){save();render();toast('Día '+editDay.d+' cambiado'+(rqGone?' y marca del permiso quitada':''),true);if(isCurso(b.dataset.set)){$('toast').classList.remove('on');hdPanel(editDay.d);return;}}closeSheet();return;}
   if(b.dataset.swok){const s_=(st.swaps||[]).find(x=>x.id===b.dataset.swok);if(s_){s_.dir='ok';save();render();}return;}
