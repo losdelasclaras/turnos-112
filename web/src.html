@@ -316,7 +316,7 @@ main{padding-block:4px 48px}
 {
 const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const SW=['#5cc93a','#14b5e8','#e63228','#ffc000','#ff7a1a','#a259d9','#e84393','#1e63d6','#0f9d8a','#8b5a2b','#6b7280','#1f2937'];
-const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.6,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'LD',l:'Libre disposición',col:'#ff7a1a'},{c:'VA',l:'Vacación por antigüedad',col:'#e84393'},{c:'BS',l:'Libre disposición adicional',col:'#8b5a2b'},{c:'EA',l:'Exceso año anterior',col:'#ffc000',h:7},{c:'F1',l:'Formación SAMU',col:'#1e63d6',h:3},{c:'GR',l:'Enfermedad sin IT',col:'#6b7280',h:7}];
+const DEF=[{c:'M',l:'Mañana',col:'#5cc93a',h:7,ini:'08:00',fin:'15:00'},{c:'T',l:'Tarde',col:'#14b5e8',h:7,ini:'15:00',fin:'22:00'},{c:'N',l:'Noche',col:'#e63228',h:12.6,ini:'22:00',fin:'08:00'},{c:'V',l:'Vacaciones',col:'#a259d9'},{c:'LD',l:'Libre disposición',col:'#ff7a1a'},{c:'VA',l:'Vacación por antigüedad',col:'#e84393'},{c:'BS',l:'Libre disposición adicional',col:'#8b5a2b'},{c:'EA',l:'Exceso año anterior',col:'#ffc000',h:7},{c:'F1',l:'Formación SAMU',col:'#1e63d6',h:3},{c:'GR',l:'Enfermedad sin IT',col:'#6b7280',h:7},{c:'IT',l:'Baja (IT)',col:'#0f9d8a',h:0}];
 const NICE={LD:'Libre disposición',VA:'Vacación por antigüedad',BS:'Libre disposición adicional'};
 const DEFAL={V:22,LD:6};
 const $=id=>document.getElementById(id);
@@ -359,6 +359,8 @@ st.fest=st.fest||{};
       if(!t){const us=new Set(st.types.map(x=>hex(x.col).toLowerCase()));st.types.push({...d,col:us.has(d.col)?(SW.find(c=>!us.has(c))||d.col):d.col});}
       else if(d.c==='F1'||!t.h)t.h=d.h;}
     st.fixTipos=1;}
+  // Baja (IT) de serie para todos (una sola vez)
+  if(!st.fixIT){const d=DEF.find(x=>x.c==='IT');if(!st.types.some(x=>x.c==='IT')){const us=new Set(st.types.map(x=>hex(x.col).toLowerCase()));st.types.push({...d,col:us.has(d.col)?(SW.find(c=>!us.has(c))||d.col):d.col});}st.fixIT=1;}
   // Las vacaciones son 22 días (antes la app ponía 23 por error): una sola vez, quita los 23 guardados para que salga el 22
   if(!st.fixV22){for(const p in (st.allow||{}))for(const y in st.allow[p]){const a=st.allow[p][y];if(a&&a.V===23)delete a.V;}st.fixV22=1;}
   for(const t of st.types){if(NICE[t.c]&&/Lbr\.|antig[üu]ed$|Asuntos/.test(t.l))t.l=NICE[t.c];if(['V','LD','VA','BS'].includes(t.c))t.h=0;}
@@ -1333,7 +1335,34 @@ function hdSave(){
   if(!t||!isFinite(h)||h<0||h>24){toast('Pon las horas, entre 0 y 24');return;}
   hdPut(name,dsOf(curY,curM,d),h===hoursOf(c,'',curY,curM,d)?null:h);save();closeSheet();render();toast((T(c)||{l:c}).l+': '+fmtN(h)+' h');
 }
-const dayHours=(name,c,orig,y,m,d)=>isCurso(c)&&hdRaw(name,dsOf(y,m,d))!=null?hdRaw(name,dsOf(y,m,d)):hoursOf(c,orig,y,m,d)*(acOf(name,dsOf(y,m,d),c)?AC_X:1);
+// ---- Baja (IT): cuenta las horas del turno que tenías ese día (mañana, tarde o noche), pero no cobra pluses ----
+// Cada baja se guarda en st.bajas[persona] = [{a:'AAAA-MM-DD', b:'AAAA-MM-DD' (último día: revisión o alta), pc:{fecha: turno que había}}]
+const bajasOf=name=>((st.bajas||{})[norm(name||'')]||[]);
+const itPrev=(name,ds)=>{for(const r of bajasOf(name))if(r.pc&&r.pc[ds])return r.pc[ds];return '';};
+const bajaAt=(name,ds)=>bajasOf(name).find(r=>r.a<=ds&&ds<=r.b);
+function itHours(name,orig,y,m,d){const pc=itPrev(name,dsOf(y,m,d))||orig||'';if(!pc||pc==='IT')return 0;return pc==='N'?nightH(y,m,d):hoursOf(pc,'',y,m,d);}
+const dsAdd=(ds,n)=>{const [y,m,d]=ds.split('-').map(Number);const t=new Date(y,m-1,d+n);return dsOf(t.getFullYear(),t.getMonth(),t.getDate());};
+const dsTxt=ds=>{const [y,m,d]=ds.split('-').map(Number);return d+' de '+MES[m-1]+(y!==new Date().getFullYear()?' de '+y:'');};
+function itMark(name,r,from,to){let n=0;for(let ds=from;ds<=to;ds=dsAdd(ds,1)){const [y,m,d]=ds.split('-').map(Number);const k=key(y,m-1);const mo=monthOf(name,k);const cur=mo.days[d]||'';
+  if(!working(cur))continue;(r.pc??={})[ds]=cur;setEdit(name,k,d,'IT');n++;}return n;}
+function itUnmark(name,r,from){let n=0;for(const ds of Object.keys(r.pc||{}))if(ds>=from){const [y,m,d]=ds.split('-').map(Number);const k=key(y,m-1);const mo=monthOf(name,k);
+  if((mo.days[d]||'')==='IT'){const pc=r.pc[ds];setEdit(name,k,d,(mo.orig[d]||'')===pc?undefined:pc);n++;}delete r.pc[ds];}return n;}
+function itPanel(ds){const name=viewName();if(!name){toast('Primero sube una hoja y elige tu nombre');return;}const r=bajaAt(name,ds);itPanel.ds=ds;
+  openSheet('<h2>'+(r?'Baja (IT)':'Baja (IT) desde el '+dsTxt(ds))+'</h2>'+(r?'<p>Del <b>'+dsTxt(r.a)+'</b> al <b>'+dsTxt(r.b)+'</b>.</p>':'<p>Los turnos que tenías esos días pasan a IT: cuentan sus horas (mañana, tarde o noche) en el mes y en el año, pero no cobran pluses. En pequeño se sigue viendo el turno que tenías.</p>')
+   +'<div class="sel2" style="align-items:end"><label class="fl">Desde<input type="date" class="search" id="itA" value="'+(r?r.a:ds)+'"></label><label class="fl">Revisión o alta<input type="date" class="search" id="itB" value="'+(r?r.b:dsAdd(ds,14))+'"></label></div>'
+   +'<p class="note">Pon el último día que estás de baja: el de la revisión, o el día antes del alta. Si en la revisión te la alargan, cambia la fecha aquí.</p>'
+   +(r?'<div class="row"><button data-act="itAlta">Alta desde el '+dsTxt(ds)+'</button><button data-act="itDel" class="danger">Quitar la baja entera</button></div>':'')
+   +'<div class="row"><button data-act="close">Cancelar</button><button class="pri" data-act="itSave">Guardar</button></div>');}
+function itSave(){const name=viewName();const a=$('itA').value,b=$('itB').value;if(!a||!b){toast('Pon las dos fechas');return;}if(b<a){toast('La revisión no puede ser antes del primer día de baja');return;}
+  const p=norm(name);const L=(st.bajas??={})[p]??=[];let r=bajaAt(name,itPanel.ds);
+  if(L.some(x=>x!==r&&x.a<=b&&a<=x.b)){toast('Se pisa con otra baja ya puesta');return;}
+  if(!r){r={a,b,pc:{}};L.push(r);itMark(name,r,a,b);}
+  else{itUnmark(name,r,'0000');r.a=a;r.b=b;itMark(name,r,a,b);}
+  L.sort((x,y)=>x.a<y.a?-1:1);save();closeSheet();render();toast('Baja (IT) del '+dsTxt(a)+' al '+dsTxt(b));}
+function itAlta(){const name=viewName();const ds=itPanel.ds;const L=bajasOf(name);const r=bajaAt(name,ds);if(!r)return;
+  itUnmark(name,r,ds);if(ds<=r.a)L.splice(L.indexOf(r),1);else r.b=dsAdd(ds,-1);save();closeSheet();render();toast('Alta desde el '+dsTxt(ds)+': vuelven tus turnos');}
+function itDel(){const name=viewName();const L=bajasOf(name);const r=bajaAt(name,itPanel.ds);if(!r)return;itUnmark(name,r,'0000');L.splice(L.indexOf(r),1);save();closeSheet();render();toast('Baja quitada');}
+const dayHours=(name,c,orig,y,m,d)=>c==='IT'?itHours(name,orig,y,m,d):isCurso(c)&&hdRaw(name,dsOf(y,m,d))!=null?hdRaw(name,dsOf(y,m,d)):hoursOf(c,orig,y,m,d)*(acOf(name,dsOf(y,m,d),c)?AC_X:1);
 function acPanel(d){
   const name=viewName();if(!name){toast('Primero sube una hoja y elige tu nombre');return;}
   editDay.d=d;const c=monthOf(name,key(curY,curM)).days[d]||'';const on=acOf(name,dsOf(curY,curM,d),c);
@@ -1524,6 +1553,11 @@ function editDay(d){
   const lab=x=>{const t=T(x);return t?t.l:(x||'libre');};
   openSheet('<h2>'+d+' de '+MES[curM]+' '+curY+'</h2><p>'+(isMe()?'':esc(viewName())+' · ')+(isFest(curY,curM,d)?'<b style="color:#1e63d6">Festivo'+(festName(curY,curM,d)?': '+esc(festName(curY,curM,d)):' (marcado a mano)')+'</b> · ':'')+(festKind(curY,curM,d,c)==='n'?'<b>Noche festiva</b> · ':'')+'Ahora: <b>'+esc(lab(c))+(acOf(viewName(),dsOf(curY,curM,d),c)?' · autocobertura ('+fmtN(dayHours(viewName(),c,'',curY,curM,d))+' h)':isCurso(c)?' · '+fmtN(dayHours(viewName(),c,'',curY,curM,d))+' h':'')+'</b>'+(isCurso(c)?' · <button class="lnk" data-act="hdStart">Cambiar horas</button>':'')+(o!==null&&o!==c?' · En el cuadrante: '+esc(lab(o)):'')+'</p>'+notesHtml(d)+(()=>{const sw_=swapAt(d);if(!sw_)return '';const [y1,m1,d1]=sw_.date.split('-').map(Number),[y2,m2,d2]=(sw_.back||'').split('-').map(Number);return '<div class="swinfo"><b>Cambio con '+esc(sw_.with||'—')+'</b><small>'+(sw_.back?'Te hace tu '+esc(lab(sw_.from).toLowerCase())+' del '+fmtD(y1,m1-1,d1)+' · tú le haces su '+esc(lab(sw_.to).toLowerCase())+' del '+fmtD(y2,m2-1,d2):'Apunte del '+fmtD(y1,m1-1,d1))+'</small>'+(isMe()?'<button class="pri" data-act="peNew" data-v="'+sw_.id+'">Impreso de permuta (PDF)</button>':'')+'<button data-'+(sw_.ops?'swundo':'swdel')+'="'+sw_.id+'">'+(sw_.ops?'Deshacer este cambio':'Borrar apunte')+'</button></div>';})()+'<div class="pick">'+st.types.map(t=>'<button data-set="'+esc(t.c)+'" class="'+(t.c===c?'cur':'')+'" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'"><b>'+esc(t.c)+'</b><small>'+esc(t.l)+'</small></button>').join('')+'<button class="acsw'+(acOf(viewName(),dsOf(curY,curM,d),c)?' cur':'')+'" data-act="acStart"><b>AC</b><small>Autocobertura</small></button><button class="L'+(!c?' cur':'')+'" data-set=""><b>✕</b><small>Libre</small></button></div><div class="row">'+(o!==null&&o!==c?'<button data-set="'+esc(o)+'">Volver al cuadrante</button>':'')+''+(isW(c)&&!swapAt(d)?'<button class="pri" data-act="wzStart">Cambiar con un compañero</button>':'')+(isMe()?'<button data-act="pmStart">Pedir permiso</button>':'')+'<button data-act="close">Cerrar</button></div>'+crewHtml(curY,curM,d,c)+'<p class="note" style="margin-top:14px"><button data-act="festToggle" class="linkbtn">'+(isFest(curY,curM,d)?'Este día no es festivo: quitar festivo':'Marcar este día como festivo')+'</button></p>');
   editDay.d=d;
+  {const ds=dsOf(curY,curM,d);const r=bajaAt(viewName(),ds);const pn=$('panel');const rows=pn.querySelectorAll(':scope>.row');const last=rows[rows.length-1];
+    const div=document.createElement('div');div.className='rqbox';
+    div.innerHTML=r?'<b>Baja (IT)</b> del '+dsTxt(r.a)+' al '+dsTxt(r.b)+'<div class="rqbtns"><button data-act="itAlta" class="pri">Alta desde este día</button><button data-act="itOpen">Cambiar fechas</button></div>'
+      :'<div class="rqbtns"><button data-act="itOpen">Baja (IT) desde este día</button></div>';
+    itPanel.ds=ds;if(last)pn.insertBefore(div,last);else pn.appendChild(div);}
   if(isMe()){const ds=dsOf(curY,curM,d);const cur=reqOf(viewName(),ds);
     if(cur||c){const pn=$('panel');const rows=pn.querySelectorAll(':scope>.row');const last=rows[rows.length-1];
       const div=document.createElement('div');div.className='rqbox';
@@ -1575,6 +1609,10 @@ document.addEventListener('click',e=>{
   else if(a==='cqGo'){cqFromText($('cqTxt').value);}
   else if(a==='payEdit'){payPanel();}
   else if(a==='evMes'){evPanel();}
+  else if(a==='itOpen'){itPanel(itPanel.ds);}
+  else if(a==='itSave'){itSave();}
+  else if(a==='itAlta'){itAlta();}
+  else if(a==='itDel'){itDel();}
   else if(a==='grpSet'||a==='grpGo'){grpPanel();}
   else if(a==='grpSave'){grpSave();}
   else if(a==='grpNow'){grpCheck(true);}
