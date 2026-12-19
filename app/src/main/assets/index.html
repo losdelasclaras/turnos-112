@@ -199,6 +199,8 @@ main{padding-block:4px 48px}
 .empty .btn{background:var(--ink);color:var(--bg)}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9;padding:12px}
 .sheet.on{display:flex}
+.xbar{position:sticky;top:-18px;z-index:3;display:flex;justify-content:flex-end;margin:-6px 0 6px;pointer-events:none}
+.xbtn{pointer-events:auto;background:#d62828!important;color:#fff!important;border:0!important;font:800 18px/1 Barlow,sans-serif;padding:12px 18px!important;border-radius:12px!important;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .panel{background:var(--card);color:var(--ink);border-radius:18px;width:min(720px,100%);max-height:94vh;min-height:min(70vh,640px);overflow:auto;padding:20px;display:flex;flex-direction:column}
 .panel>.row:last-child{position:sticky;bottom:-20px;margin:auto -20px -20px;padding:12px 20px calc(14px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:2}
 .panel .agenda{flex:1}
@@ -1095,7 +1097,8 @@ function payPanel(){
 
 function festKind(y,m,d,c){
   if(!c||!working(c))return '';
-  if(c==='N'){const nx=new Date(y,m,d+1);if(new Date(y,m,d).getDay()===6||isFest(nx.getFullYear(),nx.getMonth(),nx.getDate()))return 'n';
+  // La víspera del 24 y del 31 de diciembre no cuenta como noche festiva: son festivos solo del SESPA (las noches del 23 y del 30, salvo que sean sábado)
+  if(c==='N'){const nx=new Date(y,m,d+1);const sespa=nx.getMonth()===11&&(nx.getDate()===24||nx.getDate()===31);if(new Date(y,m,d).getDay()===6||(!sespa&&isFest(nx.getFullYear(),nx.getMonth(),nx.getDate())))return 'n';
     return '';}
   return isSunFest(y,m,d)?'d':'';
 }
@@ -1471,7 +1474,7 @@ async function shareMonth(){
 }
 
 function toast(msg,undoBtn){$('toast').innerHTML='<span>'+esc(msg)+'</span>'+(undoBtn?'<button data-act="undo">Deshacer</button>':'');$('toast').classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').classList.remove('on'),3800);}
-function openSheet(html){$('panel').innerHTML=html;$('sheet').classList.add('on');}
+function openSheet(html){$('panel').innerHTML='<div class="xbar"><button class="xbtn" data-act="close" aria-label="Cerrar y volver al calendario">✕ Cerrar</button></div>'+html;$('sheet').classList.add('on');$('panel').scrollTop=0;}
 function closeSheet(){$('sheet').classList.remove('on');draft=null;}
 
 function save(){
@@ -1933,7 +1936,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='15 dic, 15:47',APP_TS=+'1797346034'||0;
+const APP_BUILD='19 dic, 10:10',APP_TS=+'1797671440'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
