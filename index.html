@@ -1270,7 +1270,9 @@ const dOf=(y,m,d)=>{const t=new Date(y,m,d);return [t.getFullYear(),t.getMonth()
 const codeAt=(name,y,m,d)=>{const [a,b,c]=dOf(y,m,d);return monthOf(name,key(a,b)).days[c]||'';};
 // ¿puede esta persona hacer el turno c ese día? (libre, no sale de noche, y si es noche no tiene mañana al día siguiente)
 function canTake(name,y,m,d,c){
-  if(isW(codeAt(name,y,m,d))||isIT(codeAt(name,y,m,d)))return false;
+  // ese día no puede tener nada: ni turno, ni baja, ni permiso puesto (V, LD, VA, BS, EA…), ni un día marcado como pedido o concedido
+  if(codeAt(name,y,m,d))return false;
+  {const [a,b,c]=dOf(y,m,d);if(['p','c'].includes(reqOf(name,a+'-'+String(b+1).padStart(2,'0')+'-'+String(c).padStart(2,'0'))))return false;}
   if(codeAt(name,y,m,d-1)==='N')return false;
   if(c==='N'&&['M','T'].includes(codeAt(name,y,m,d+1)))return false;
   if(c==='M'&&codeAt(name,y,m,d-1)==='T')return true;
@@ -1311,8 +1313,8 @@ function wizPick(other){
   const def=sug[0]?iso(sug[0].y,sug[0].m,sug[0].d):iso(wz.y,wz.m,wz.d+1);
   const okHim=canTake(other,wz.y,wz.m,wz.d,wz.c);const known=allNames().some(x=>norm(x.name)===norm(other));
   const byM={};sug.forEach(r=>{const k=r.y+'-'+r.m;(byM[k]??=[]).push(r);});
-  openSheet('<h2>¿Qué día le haces tú?</h2><p>Cambio con <b>'+esc(other)+'</b>. '+(known&&!okHim?'<b style="color:light-dark(#b42318,#ff8a80)">Ojo: según la hoja, '+esc(other)+' no puede hacerte el '+fmtD(wz.y,wz.m,wz.d)+' ('+(isW(codeAt(other,wz.y,wz.m,wz.d))?'ese día trabaja':'sale de noche')+').</b> ':'')+'</p>'
-   +(sug.length?'<p class="note" style="margin:0 0 8px"><b>'+sug.length+' días</b> en los próximos 3 meses en que '+esc(other)+' trabaja y tú puedes hacerle su turno (estás libre y no sales de noche):</p>'
+  openSheet('<h2>¿Qué día le haces tú?</h2><p>Cambio con <b>'+esc(other)+'</b>. '+(known&&!okHim?'<b style="color:light-dark(#b42318,#ff8a80)">Ojo: según la hoja, '+esc(other)+' no puede hacerte el '+fmtD(wz.y,wz.m,wz.d)+' ('+(isW(codeAt(other,wz.y,wz.m,wz.d))?'ese día trabaja':codeAt(other,wz.y,wz.m,wz.d)?'ese día tiene '+esc((T(codeAt(other,wz.y,wz.m,wz.d))||{l:codeAt(other,wz.y,wz.m,wz.d)}).l.toLowerCase()):'sale de noche')+').</b> ':'')+'</p>'
+   +(sug.length?'<p class="note" style="margin:0 0 8px"><b>'+sug.length+' días</b> en los próximos 3 meses en que '+esc(other)+' trabaja y tú puedes hacerle su turno (estás libre, sin permisos pedidos ni puestos, y no sales de noche):</p>'
       +Object.keys(byM).map(k=>{const L=byM[k];return '<div class="fl" style="margin:6px 0 4px;text-transform:capitalize">'+MES[L[0].m]+' '+L[0].y+' · '+L.length+'</div><div class="sugs">'+L.map(r=>{const t=T(r.c);return '<button data-wzs="'+iso(r.y,r.m,r.d)+'|'+r.c+'"><span class="mini-sw" style="background:'+hex(t.col)+';color:'+inkOn(t.col)+'">'+esc(r.c)+'</span>'+fmtD(r.y,r.m,r.d)+'</button>';}).join('')+'</div>';}).join('')
       :(known?'<p class="note">En los próximos 3 meses no hay ningún día en que '+esc(other)+' trabaje y tú estés libre sin salir de noche. Puedes elegir otro día abajo.</p>':''))
    +'<label class="fl">Día<input class="search" type="date" id="wzDate" value="'+def+'"></label>'
@@ -1324,6 +1326,8 @@ function wizPick(other){
     const mine=codeAt(wz.me,y,m-1,d);const w=[];
     if(isW(mine))w.push('Ese día ya tienes '+T(mine).l.toLowerCase()+'.');
     if(codeAt(wz.me,y,m-1,d-1)==='N')w.push('Sales de noche el día anterior.');
+    if(mine&&!isW(mine))w.push('Ese día tienes '+(T(mine)?T(mine).l.toLowerCase():mine)+'.');
+    {const rq=reqOf(wz.me,v);if(rq==='p'||rq==='c')w.push('Ese día lo tienes '+(rq==='c'?'concedido':'pedido')+'.');}
     if(st.sheets[key(y,m-1)]&&!isW(oc))w.push(other+' no trabaja ese día según la hoja.');
     $('wzWarn').textContent=w.join(' ');};
   wz.bc=null;$('wzDate').addEventListener('change',()=>{wz.bc=null;sync();});sync();
@@ -1941,7 +1945,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='19 dic, 11:59',APP_TS=+'1797677964'||0;
+const APP_BUILD='19 dic, 12:22',APP_TS=+'1797679376'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
