@@ -491,7 +491,7 @@ const cap=s=>s[0].toUpperCase()+s.slice(1);
 const key=(y,m)=>y+'-'+String(m+1).padStart(2,'0');
 const hex=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#6b7280';
 const inkOn=c=>{c=hex(c);const r=parseInt(c.slice(1,3),16)/255,g=parseInt(c.slice(3,5),16)/255,b=parseInt(c.slice(5,7),16)/255;const L=x=>x<=.03928?x/12.92:((x+.055)/1.055)**2.4;const l=.2126*L(r)+.7152*L(g)+.0722*L(b);return l>.36?'#111':'#fff';};
-const KEY='misturnos112';
+const KEY='misturnos112',SNAP='turnos-fotos';
 // Datos: hojas completas por mes (todas las personas) + cambios a mano por persona. Nada se borra al cambiar de persona.
 let st={v:2,me:'',view:'',sheets:{},edits:{},types:null,upd:0};
 function migrate(s){
@@ -507,6 +507,11 @@ function migrate(s){
   return n;
 }
 try{const s=migrate(JSON.parse(localStorage.getItem(KEY)||'null'));if(s)st=s;}catch(e){}
+let loadedUpd=st.upd||0;
+// Otra ventana de la app guardó: se cargan sus datos (así nunca se pisan con unos viejos)
+window.addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{const n=migrate(JSON.parse(e.newValue));if(n&&n.upd>=st.upd){st=n;loadedUpd=st.upd;render();}}catch(_){}});
+setTimeout(snapTake,3000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;try{const n=migrate(JSON.parse(localStorage.getItem(KEY)||'null'));if(n&&n.upd>st.upd+1000){st=n;loadedUpd=st.upd;render();}}catch(_){}});
 if(!Array.isArray(st.types)||!st.types.length)st.types=JSON.parse(JSON.stringify(DEF));
 st.sheets=st.sheets||{};st.edits=st.edits||{};st.alias=st.alias||{};st.hours=st.hours||{};st.sapInfo=st.sapInfo||{};
 for(const d of DEF.slice(0,3)){const t=st.types.find(x=>x.c===d.c);if(t){if(t.h==null||(t.c==='N'&&(t.h===10||t.h===12.1)))t.h=d.h;if(t.ini==null){t.ini=d.ini;t.fin=d.fin;}}}
@@ -932,12 +937,20 @@ function bkSummary(s){
   const yrs=[...new Set(ks.map(k=>k.slice(0,4)))];
   return {who:s.me?pretty(s.me):'',months:ks.length,yrs,ed,nt,sw:(s.swaps||[]).length};
 }
+function snapPanel(){let L=[];try{L=JSON.parse(localStorage.getItem(SNAP)||'[]');}catch(e){}
+  const cnt=d=>{let n=0;for(const p in d.edits||{})for(const k in d.edits[p])n+=Object.keys(d.edits[p][k]).length;return n;};
+  openSheet('<h2>Recuperar mis cambios</h2><p>La app guarda sola, una vez al día, tus cambios a mano, días pedidos, notas, bajas y permisos (sin las hojas). Elige el día al que quieres volver: se sustituyen solo esas cosas y las hojas se quedan como están.</p><div class="disp">'
+   +L.slice().reverse().map((x,i)=>'<div class="r"><span><b>'+fmtDate(x.at)+'</b><br><small>'+cnt(x.d)+' cambios a mano</small></span><button data-act="snapGo" data-v="'+(L.length-1-i)+'">Volver a este</button></div>').join('')+'</div><div class="row"><button data-act="close">Cancelar</button></div>');}
+function snapGo(i){let L=[];try{L=JSON.parse(localStorage.getItem(SNAP)||'[]');}catch(e){}const x=L[+i];if(!x)return;
+  try{localStorage.setItem(BKPREV,JSON.stringify(st));}catch(e){}
+  const sheets=st.sheets;st={...x.d,sheets};save();closeSheet();render();toast('Cambios recuperados del '+fmtDate(x.at));}
 function renderBk(has){
   const el=$('copia');el.hidden=!has;if(!has)return;
   let h='';
   if(st.lastBk){const days=Math.floor((Date.now()-st.lastBk)/864e5);h='Última copia: '+fmtDate(st.lastBk)+'.';if(st.upd-st.lastBk>5000&&days>=30)h='<span class="old">Tu última copia es del '+fmtDate(st.lastBk)+' y has hecho cambios desde entonces. Conviene guardar otra.</span>';}
   else h='<span class="old">Aún no has guardado ninguna copia.</span>';
   try{if(localStorage.getItem(BKPREV))h+=' <button class="lnk" id="bkUndo">Volver a como estaba antes de restaurar</button>';}catch(e){}
+  try{const L=JSON.parse(localStorage.getItem(SNAP)||'[]');if(L.length)h+='<br><button class="lnk" data-act="snapList">Recuperar mis cambios de un día anterior ('+L.length+' guardados en el móvil)</button>';}catch(e){}
   $('bkInfo').innerHTML=h;
   renderGrp();const rm=rotMonths();$('rotInfo').innerHTML=rm.length?'Meses calculados con la rotación de 49 días: <b>'+kName(rm[0])+' – '+kName(rm[rm.length-1])+'</b>. Al subir la hoja real de un mes, se sustituye.':'';$('cqShare').hidden=!Object.values(st.sheets).some(isFull);
 }
@@ -1486,9 +1499,17 @@ function toast(msg,undoBtn){$('toast').innerHTML='<span>'+esc(msg)+'</span>'+(un
 function openSheet(html){$('panel').innerHTML='<div class="xbar"><button class="xbtn" data-act="close" aria-label="Cerrar y volver al calendario">✕ Cerrar</button></div>'+html;$('sheet').classList.add('on');$('panel').scrollTop=0;}
 function closeSheet(){$('sheet').classList.remove('on');draft=null;}
 
+// Fotos diarias de lo personal (cambios, pedidos, notas, bajas…; sin las hojas): la primera de cada día (cómo estaba al empezarlo), las 10 últimas.
+// Nunca se guarda una foto vacía, así que un borrado no tapa las buenas.
+function snapTake(){try{const L=JSON.parse(localStorage.getItem(SNAP)||'[]');const day=new Date().toISOString().slice(0,10);
+  const {sheets,...rest}=st;const has=Object.keys(st.edits||{}).length||Object.keys(st.req||{}).length||Object.keys(st.notes||{}).length;if(!has)return;
+  if(L.some(x=>x.day===day))return;L.push({day,at:Date.now(),d:rest});while(L.length>10)L.shift();localStorage.setItem(SNAP,JSON.stringify(L));}catch(e){}}
 function save(){
-  st.upd=Date.now();
+  // Si otra ventana de la app (otra pestaña o el icono) guardó después de cargar esta, se recarga en vez de pisarla
+  try{const cur=JSON.parse(localStorage.getItem(KEY)||'null');if(cur&&cur.upd&&st.upd&&cur.upd>st.upd+1000&&cur.upd>loadedUpd+1000){snapTake();const keep=JSON.stringify(st);st=migrate(cur)||st;loadedUpd=st.upd;try{localStorage.setItem('turnos-descartado',keep);}catch(e){}render();toast('La app estaba abierta en otra ventana con datos más nuevos: se han cargado esos');return;}}catch(e){}
+  st.upd=Date.now();loadedUpd=st.upd;
   try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){toast('No se pudo guardar en el móvil');}
+  snapTake();
   if(docRef){const snap=JSON.parse(JSON.stringify(st));saving=saving.then(()=>docRef.set(snap)).catch(()=>{});}
 }
 
@@ -1800,6 +1821,8 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act||b.id;
   if(a==='close'){pending=[];bkPending=null;closeSheet();}
   else if(a==='bkSave'){bkSave();}
+  else if(a==='snapList'){snapPanel();}
+  else if(a==='snapGo'){snapGo(b.dataset.v);}
   else if(a==='updBtn'){forceUpdate();}
   else if(a==='cqShare'){shareCuadrante();}
   else if(a==='cqPaste'||a==='cqPaste2'){cqPastePanel();}
@@ -1947,7 +1970,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='27 dic, 14:44',APP_TS=+'1798379051'||0;
+const APP_BUILD='27 dic, 14:49',APP_TS=+'1798379373'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
