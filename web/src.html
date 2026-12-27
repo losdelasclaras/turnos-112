@@ -1779,6 +1779,8 @@ $('instGo').addEventListener('click',async()=>{
   openSheet('<h2>Instalar en iPhone</h2><ol class="steps"><li>Abre esta página en <b>Safari</b>.</li><li>Toca <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li></ol><p>Tendrás el icono de Mis turnos como cualquier otra app y funcionará sin conexión.</p><div class="row"><button class="pri" data-act="close">Entendido</button></div>');
 });
 if(onPages&&'serviceWorker' in navigator){
+  // Pide al navegador que no borre los datos de la app aunque le falte espacio
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist();});}catch(e){}
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update();}catch(e){}}).catch(()=>{});
   navigator.serviceWorker.addEventListener('message',e=>{
     if(e.data&&e.data.t==='turnos-nueva'){$('toast').innerHTML='<span>Hay una versión nueva de la app</span><button data-act="reload">Actualizar</button>';$('toast').classList.add('on');clearTimeout(toast.h);}
