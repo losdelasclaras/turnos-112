@@ -547,7 +547,12 @@ const T=c=>st.types.find(t=>t.c===c);
 const sty=c=>{const t=T(c);const col=t?hex(t.col):'';return c?(t?'background:'+col+';color:'+inkOn(col):'background:var(--o)'):'';};
 const viewName=()=>st.view||st.me;
 const isMe=()=>!st.view||norm(st.view)===norm(st.me);
-function rowOf(sh,name){if(!sh||!name)return null;const q=norm(name);return sh.people.find(p=>norm(p.name)===q)||sh.people.find(p=>norm(p.name).includes(q)||q.includes(norm(p.name)))||null;}
+// Mismo compañero escrito de otra forma en otra hoja: «Isa Jiménez» / «Isabel Jiménez», «Gimenez» / «Jimenez», con o sin segundo apellido
+function lev1(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue;}if(++e>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++;}}return e+(a.length-i)+(b.length-j)<=1;}
+function sameName(a,b){const x=norm(a).replace(/[.,]/g,' ').split(' ').filter(Boolean),y=norm(b).replace(/[.,]/g,' ').split(' ').filter(Boolean);if(x.length<2||y.length<2)return false;
+  const f1=x[0],f2=y[0];const fOk=f1===f2||(Math.min(f1.length,f2.length)>=3&&(f1.startsWith(f2)||f2.startsWith(f1)))||(f1.length===1&&f2.startsWith(f1))||(f2.length===1&&f1.startsWith(f2));
+  const s1=x[1],s2=y[1];return fOk&&s1.length>=4&&s2.length>=4&&lev1(s1,s2);}
+function rowOf(sh,name){if(!sh||!name)return null;const q=norm(name);return sh.people.find(p=>norm(p.name)===q)||sh.people.find(p=>norm(p.name).includes(q)||q.includes(norm(p.name)))||(()=>{const L=sh.people.filter(p=>sameName(p.name,name));return L.length===1?L[0]:null;})()||null;}
 // Puesto del día según la cartelera (65 emisora, 68 contraemisora). Solo si ese día sigue con el turno de la hoja.
 const AMB={'65':{l:'Emisora',col:'#d62828'},'68':{l:'Contraemisora',col:'#1e63d6'}};
 function posOf(name,k,d){const row=rowOf(st.sheets[k],name);const p=row&&row.pos&&row.pos[d];if(!p)return '';const ed=(st.edits[norm(name||'')]||{})[k]||{};if(Object.prototype.hasOwnProperty.call(ed,d)&&ed[d]!==row.days[d])return '';return p;}
@@ -1147,7 +1152,7 @@ const jpd=y=>JOR/(new Date(y,1,29).getMonth()===1?366:365);
 const ctrOf=name=>((st.contr||{})[norm(name||'')]||[]);
 // Fijos: los que salen en la rotación calculada (cartelera de 2027-2028). Quien no sale ahí es eventual, salvo que se marque como fijo.
 function fijoSet(){const f=new Set();for(const k in st.sheets){const sh=st.sheets[k];for(const p of sh.people)if(sh.rot||p.rot)f.add(norm(p.name));}return f;}
-const autoEvent=name=>{const p=norm(name||'');if(!p||(st.fijoMark||{})[p])return false;const f=fijoSet();return f.size>=20&&!f.has(p)&&![...f].some(x=>x.includes(p)||p.includes(x));};
+const autoEvent=name=>{const p=norm(name||'');if(!p||(st.fijoMark||{})[p])return false;const f=fijoSet();return f.size>=20&&!f.has(p)&&![...f].some(x=>x.includes(p)||p.includes(x)||sameName(x,p));};
 // Meses en los que un eventual sin fechas sale en la cartelera con algún turno: cuentan enteros.
 const autoMonth=(name,y,m)=>{const sh=st.sheets[key(y,m)];if(!sh||sh.rot)return false;const r=rowOf(sh,name);return !!(r&&!r.rot&&Object.keys(r.days).length);};
 function ctrDays(name,y,m){let n=0;
@@ -1971,7 +1976,7 @@ if(onPages&&'serviceWorker' in navigator){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="reload"]');if(b)location.reload();});
 /* Versión y «Buscar actualización»: baja la última página saltándose la caché de GitHub y recarga */
-const APP_BUILD='31 dic, 11:59',APP_TS=+'1798714784'||0;
+const APP_BUILD='31 dic, 22:31',APP_TS=+'1798752674'||0;
 /* Aviso de versión nueva: al abrir, al volver a la app y cada 30 min mira la publicada. En la APK lleva a la descarga. */
 const inApk=location.protocol==='file:';let updNew=0,updOff=0,updLast=0;
 async function checkUpd(){
