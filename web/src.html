@@ -658,11 +658,18 @@ const isFull=sh=>sh&&!sh.rot&&sh.people.length>=20;
 const nDays=(y,m)=>new Date(y,m+1,0).getDate();
 function rotRef(){const ks=Object.keys(st.sheets).filter(k=>isFull(st.sheets[k])).sort();return ks.length?ks[ks.length-1]:null;}
 function rotOffsets(k){
-  const [y,m]=k.split('-').map(Number);const sh=st.sheets[k];const nd=nDays(y,m-1);const out=[];
-  for(const p of sh.people){let best=-1,bo=-1,cnt=0;
-    for(let o=0;o<49;o++){let ok=0,n=0;for(let d=1;d<=nd;d++){const c=p.days[d]||'.';if(!'MTN.'.includes(c))continue;n++;if(rotAt(o,y,m-1,d)===c)ok++;}
-      if(ok>best){best=ok;bo=o;cnt=n;}}
-    if(cnt>=15&&best/cnt>=0.85)out.push({name:p.name,o:bo});}
+  const [y,m]=k.split('-').map(Number);const sh=st.sheets[k];const nd=nDays(y,m-1);
+  const sc=(p,o)=>{let ok=0,n=0;for(let d=1;d<=nd;d++){const c=p.days[d]||'.';if(!'MTN.'.includes(c))continue;n++;if(rotAt(o,y,m-1,d)===c)ok++;}return [ok,n];};
+  const R=sh.people.map(p=>{let best=-1,bo=-1,cnt=0;for(let o=0;o<49;o++){const [ok,n]=sc(p,o);if(ok>best){best=ok;bo=o;cnt=n;}}return {p,bo,anchor:cnt>=15&&best/cnt>=0.85};});
+  const off=R.map(r=>r.anchor?r.bo:null);
+  // Los que no cuadran del todo (vacaciones, cambios…) pero están entre dos fijos seguros: en la hoja van en orden de plaza,
+  // así que su plaza está entre las de sus vecinos. Se elige la que mejor cuadra dentro de ese hueco.
+  const A=R.map((r,i)=>r.anchor?i:-1).filter(i=>i>=0);
+  for(let t=0;t+1<A.length;t++){const ra=A[t],rb=A[t+1];if(rb-ra<2)continue;const oa=off[ra],gap=(off[rb]-oa+49)%49;if(gap<rb-ra)continue;
+    let prev=0;for(let i=ra+1;i<rb;i++){const left=rb-i-1;let best=-1,bo=-1,bn=0;
+      for(let g=prev+1;g<=gap-1-left;g++){const [ok,n]=sc(R[i].p,(oa+g)%49);if(ok>best){best=ok;bo=g;bn=n;}}
+      if(bo>0&&bn>=10&&best/bn>=0.6){off[i]=(oa+bo)%49;prev=bo;}}}
+  const out=[];R.forEach((r,i)=>{if(off[i]!=null)out.push({name:r.p.name,o:off[i]});});
   return out;
 }
 // Rellena con la rotación los meses que no tienen hoja real, desde la última hoja completa hasta diciembre del año siguiente (mínimo 2028).
